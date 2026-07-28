@@ -11,3 +11,5 @@ node_modules/
 results.json
 *.junit.xml
 *.report.html
+CLAUDE.md
+.claude

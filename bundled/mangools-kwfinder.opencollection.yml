@@ -1,0 +1,1314 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools KWFinder API
+  summary: Recherche de mots-clés Mangools — volumes, difficulté, tendances, mots-clés concurrents et listes.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#f97316"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: listId
+          value: ""
+          description: ID d'une liste de mots-clés, utilisé par les requêtes du dossier « Lists ». Récupérable via GET /kwfinder/lists.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: Keywords
+      type: folder
+      seq: 1
+      description: Recherche de mots-clés, métriques, SERP et export.
+    items:
+      - info:
+          name: Get related keywords list
+          type: http
+          seq: 1
+          description: Mots-clés proches d'un seed keyword, triés par pertinence.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/related-keywords?kw=seo"
+          params:
+            - name: kw
+              value: seo
+              type: query
+              description: Seed keyword. Obligatoire.
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation. Optionnel, défaut 0 (volumes globaux). 2840 = United States.
+              disabled: true
+            - name: language_id
+              value: "1000"
+              type: query
+              description: ID de langue. Optionnel, défaut 0. 1000 = English.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get related keywords list
+
+          `GET /kwfinder/related-keywords`
+
+          Retourne une liste de mots-clés pertinents à partir d'un seed keyword. Seul `kw` est
+          obligatoire ; localisation et langue sont optionnelles. La liste est triée par pertinence
+          décroissante.
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Défaut | Description         |
+          | ------------- | ------- | ------ | ------ | ------------------- |
+          | `kw`          | string  | oui    | —      | Seed keyword        |
+          | `location_id` | integer | non    | `0`    | ID de localisation  |
+          | `language_id` | integer | non    | `0`    | ID de langue        |
+
+          `location_id: 0` renvoie les volumes de recherche globaux. Résous un `location_id` via
+          `GET /mangools/locations` (dossier « Locations »). Les IDs suivent la nomenclature
+          [geotargeting Google Ads](https://developers.google.com/adwords/api/docs/appendix/geotargeting),
+          les langues celle des
+          [codes Google Ads](https://developers.google.com/adwords/api/docs/appendix/codes-formats#expandable-7).
+
+          ## Volumétrie
+
+          Jusqu'à **10 000 mots-clés** par requête. Le nombre réel varie selon le seed, la
+          localisation et la langue.
+
+          ## Métriques retournées
+
+          CPC, PPC, difficulté SEO en cache (`seo`, si disponible), volume de recherche moyen sur
+          12 mois (`sv`) et historique de volume (`msv`, potentiellement depuis 2015).
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+          re-décomptée.
+      - info:
+          name: Get details for a set of keywords
+          type: http
+          seq: 2
+          description: Enrichit jusqu'à 700 mots-clés fournis avec leurs métriques complètes.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/keyword-imports"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "keywords": [
+                  "seo agency",
+                  "seo",
+                  "seo specialist"
+                ],
+                "location_id": 21167,
+                "language_id": 1000
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get details for a set of keywords
+
+          `POST /kwfinder/keyword-imports`
+
+          L'endpoint le plus puissant de l'API : importe ton propre jeu de mots-clés (jusqu'à
+          **700 par requête**) et récupère pour chacun difficulté SEO en cache (`seo`), CPC, PPC,
+          historique de volume de recherche, volume moyen sur 12 mois (`sv`), résultats SERP
+          organiques et CTR.
+
+          ## Corps de la requête
+
+          ```json
+          {
+             "keywords": [
+                "seo agency",
+                "seo",
+                "seo specialist"
+             ],
+             "location_id": 21167,
+             "language_id": 1000
+           }
+          ```
+
+          N'oublie pas d'inclure `location_id` et `language_id` : ils déterminent les volumes de
+          recherche et les SERP localisés. Résous un `location_id` via `GET /mangools/locations`.
+
+          > L'exemple cURL affiché sur la page de doc montre `keywords` comme tableau imbriqué
+          > (`[[...]]`) — c'est un artefact de rendu. La forme correcte est le tableau plat
+          > ci-dessus, tel que documenté dans la section « How to send keywords ».
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+          re-décomptée.
+      - info:
+          name: Get keyword details
+          type: http
+          seq: 3
+          description: Difficulté SEO, SERP organique et CTR par position pour un mot-clé.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/serps?kw=seo%20specialist"
+          params:
+            - name: kw
+              value: seo specialist
+              type: query
+              description: Mot-clé à analyser. Obligatoire.
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation. Optionnel, défaut 2840 (United States).
+              disabled: true
+            - name: language_id
+              value: "1000"
+              type: query
+              description: ID de langue. Optionnel.
+              disabled: true
+            - name: platform_id
+              value: "0"
+              type: query
+              description: ID de plateforme. Optionnel, défaut 0.
+              disabled: true
+            - name: page
+              value: "0"
+              type: query
+              description: Numéro de page SERP. Optionnel, défaut 0.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get keyword details
+
+          `GET /kwfinder/serps`
+
+          Détail complet d'un mot-clé : difficulté SEO, résultats SERP organiques avec leurs métriques
+          (Moz, Majestic, Facebook, rank), nombre total de résultats et taux de clic (CTR) par position
+          organique.
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Défaut | Description         |
+          | ------------- | ------- | ------ | ------ | ------------------- |
+          | `kw`          | string  | oui    | —      | Mot-clé             |
+          | `location_id` | integer | non    | `2840` | ID de localisation  |
+          | `language_id` | integer | non    | —      | ID de langue        |
+          | `platform_id` | integer | non    | `0`    | ID de plateforme    |
+          | `page`        | integer | non    | `0`    | Page de la SERP     |
+
+          ## Limites
+
+          Décompté du quota **SERP lookups** (et non *Keyword lookups*). Une requête identique dans
+          les 24 h n'est pas re-décomptée.
+
+          ## Note sur le path
+
+          La table d'index de la doc Mangools référence cet endpoint sous `/serpchecker/serps` ;
+          c'est une erreur de la doc. Le path réel, confirmé par la page de détail et son exemple
+          cURL, est `/kwfinder/serps`.
+      - info:
+          name: Get trends (déprécié)
+          type: http
+          seq: 4
+          description: DÉPRÉCIÉ — plus de données fraîches depuis janvier 2025.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/trends?kw=seo"
+          params:
+            - name: kw
+              value: seo
+              type: query
+              description: Mot-clé. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get trends — **déprécié**
+
+          `GET /kwfinder/trends`
+
+          > **Déprécié — aucune donnée fraîche depuis janvier 2025.**
+          > Les résultats en cache sont toujours servis, mais toute requête non cachée renvoie un
+          > tableau `data` vide. Les nouvelles intégrations doivent utiliser l'historique de volume
+          > de recherche retourné par `POST /kwfinder/keyword-imports`.
+
+          Retournait auparavant les tendances mensuelles de volume de recherche d'un mot-clé,
+          sourcées depuis Google Trends.
+
+          ## Paramètres
+
+          | Nom  | Type   | Requis | Description |
+          | ---- | ------ | ------ | ----------- |
+          | `kw` | string | oui    | Mot-clé     |
+      - info:
+          name: Export keywords into CSV file
+          type: http
+          seq: 5
+          description: Export CSV d'un ensemble de mots-clés identifiés par leurs IDs Mangools.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/keywords"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "keyword_ids": [
+                  "916647301d98e2ec41df257cbdf97ac0"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Export keywords into CSV file
+
+          `POST /kwfinder/keywords`
+
+          Exporte un ensemble de mots-clés au format CSV. La réponse 200 a un corps vide dans
+          l'exemple de la doc.
+
+          ## Prérequis
+
+          Les `keyword_ids` sont des identifiants propres à Mangools, retournés par les endpoints
+          producteurs de mots-clés. Appelle d'abord l'un de :
+
+          - `POST /kwfinder/keyword-imports`
+          - `GET /kwfinder/related-keywords`
+          - `GET /kwfinder/competitor-keywords`
+          - `GET /kwfinder/suggested-keywords`
+          - `GET /kwfinder/serps`
+
+          et réutilise les valeurs `_id` (ou `mId` pour les items SERP). **Les IDs qui ne
+          correspondent à aucun mot-clé connu sont silencieusement ignorés** — un export qui
+          renvoie moins de lignes qu'attendu vient généralement de là.
+
+          ## Filtrage des colonnes
+
+          Le champ `fields` permet de restreindre les colonnes exportées. Valeurs possibles :
+
+          | Champ | Colonne              |
+          | ----- | -------------------- |
+          | `kw`  | Keyword              |
+          | `sv`  | Avg. Search Volume   |
+          | `lid` | Location             |
+          | `cpc` | Cost per click       |
+          | `ppc` | Pay per click        |
+          | `seo` | Keyword difficulty   |
+          | `msv` | Monthly Search Volume|
+
+          > Le type exact de `fields` (tableau vs chaîne séparée par des virgules) n'est pas
+          > documenté par Mangools et n'apparaît dans aucun exemple ; il est volontairement absent
+          > du corps ci-dessus, qui reste conforme à l'exemple cURL officiel.
+
+          > L'exemple cURL de la doc montre `keyword_ids` comme tableau imbriqué (`[[...]]`) —
+          > artefact de rendu, comme pour `keyword-imports`. La forme plate est utilisée ici.
+    docs: |-
+      Endpoints cœur de KWFinder : découverte de mots-clés à partir d'un seed, enrichissement
+      d'une liste de mots-clés fournie, détail SERP d'un mot-clé, tendances et export CSV.
+
+      Tous ces endpoints décomptent le quota **Keyword lookups**, sauf `GET /kwfinder/serps`
+      qui décompte les **SERP lookups**. Une requête identique dans les 24 h n'est pas re-décomptée.
+  - info:
+      name: Competitors
+      type: folder
+      seq: 2
+      description: Profil de mots-clés d'un domaine, domaines concurrents et gap analysis.
+    items:
+      - info:
+          name: Get list of keywords for domain or URL
+          type: http
+          seq: 1
+          description: Mots-clés sur lesquels une URL ou un domaine se positionne, triés par trafic estimé.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/competitor-keywords?url=mangools.com&location_id=2840"
+          params:
+            - name: url
+              value: mangools.com
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation. Obligatoire, défaut 2840 (United States).
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of keywords for domain or URL
+
+          `GET /kwfinder/competitor-keywords`
+
+          Retourne les mots-clés sur lesquels une URL ou un domaine se positionne. Les résultats sont
+          **triés par visites organiques estimées** : le mot-clé au plus fort impact sur le trafic
+          organique arrive en premier.
+
+          La réponse inclut également une liste de `competitors` — les domaines partageant le plus de
+          mots-clés avec la cible.
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Défaut | Description                    |
+          | ------------- | ------- | ------ | ------ | ------------------------------ |
+          | `url`         | string  | oui    | —      | URL / domaine / sous-domaine   |
+          | `location_id` | integer | oui    | `2840` | ID de localisation             |
+
+          Jusqu'à **1 000 mots-clés** par requête.
+
+          ## Localisations supportées par cet endpoint
+
+          Contrairement aux endpoints qui acceptent n'importe quel `location_id` Google Ads, celui-ci
+          est restreint à une liste fermée de pays :
+
+          | ID     | Pays                 | ID     | Pays                 |
+          | ------ | -------------------- | ------ | -------------------- |
+          | `0`    | Anywhere             | `2840` | United States        |
+          | `2276` | Germany              | `2826` | United Kingdom       |
+          | `2724` | Spain                | `2250` | France               |
+          | `2036` | Australia            | `2124` | Canada               |
+          | `2528` | Netherlands          | `2484` | Mexico               |
+          | `2392` | Japan                | `2380` | Italy                |
+          | `2756` | Switzerland          | `2040` | Austria              |
+          | `2752` | Sweden               | `2376` | Israel               |
+          | `2703` | Slovakia             | `2704` | Vietnam              |
+          | `2056` | Belgium              | `2792` | Turkey               |
+          | `2620` | Portugal             | `2702` | Singapore            |
+          | `2076` | Brazil               | `2458` | Malaysia             |
+          | `2208` | Denmark              | `2710` | South Africa         |
+          | `2578` | Norway               | `2784` | United Arab Emirates |
+          | `2372` | Ireland              | `2554` | New Zealand          |
+          | `2682` | Saudi Arabia         | `2246` | Finland              |
+          | `2203` | Czechia              |        |                      |
+
+          > La liste publiée par Mangools attribue `2710` à la fois à South Africa et à South Korea —
+          > une coquille dans leur doc, non résolue de leur côté.
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+          re-décomptée.
+      - info:
+          name: Get list of keywords for domain or URL (POST variant)
+          type: http
+          seq: 2
+          description: Identique au GET, mais les paramètres passent par le corps de la requête.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/competitor-keywords"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "url": "mangools.com",
+                "location_id": 2840
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of keywords for domain or URL (POST variant)
+
+          `POST /kwfinder/competitor-keywords`
+
+          Strictement équivalent à `GET /kwfinder/competitor-keywords`, mais les paramètres sont
+          transmis dans le corps JSON plutôt qu'en query string. Utile quand l'URL cible est longue
+          ou contient des caractères qui s'encodent mal.
+
+          Voir la requête GET pour la description complète des paramètres, la liste des
+          localisations supportées et le format de réponse.
+
+          ## Corps de la requête
+
+          > Mangools documente le corps comme `unknown` et l'exemple cURL officiel envoie `{}`.
+          > Le corps ci-dessous reprend par symétrie les paramètres du GET (`url`, `location_id`),
+          > ce qui est l'interprétation cohérente avec la description « Same as GET
+          > /competitor-keywords but accepts parameters via POST body » — mais **ce schéma n'est pas
+          > confirmé textuellement par la doc**. En cas de 400, préfère la variante GET.
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+          re-décomptée.
+      - info:
+          name: Get list of competitor domains
+          type: http
+          seq: 3
+          description: Domaines qui concurrencent une URL sur les mots-clés organiques.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/competitor-domain?url=mangools.com&location_id=2840"
+          params:
+            - name: url
+              value: mangools.com
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of competitor domains
+
+          `GET /kwfinder/competitor-domain`
+
+          Retourne la liste des domaines qui concurrencent l'URL ou le domaine spécifié sur les
+          mots-clés organiques. La réponse est un simple tableau de chaînes.
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Description                  |
+          | ------------- | ------- | ------ | ---------------------------- |
+          | `url`         | string  | oui    | URL / domaine / sous-domaine |
+          | `location_id` | integer | oui    | ID de localisation           |
+
+          ## Prérequis
+
+          **Exige un lookup `competitor-keywords` préalable sur la même URL dans les 24 h.**
+          Lance `GET /kwfinder/competitor-keywords` avec la même `url` avant d'appeler cet endpoint.
+      - info:
+          name: Get suggested keywords for URL
+          type: http
+          seq: 4
+          description: Mots-clés suggérés à partir des positions d'une URL — alimente SERPWatcher.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/suggested-keywords?url=mangools.com&location_id=2840"
+          params:
+            - name: url
+              value: mangools.com
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get suggested keywords for URL
+
+          `GET /kwfinder/suggested-keywords`
+
+          Retourne des mots-clés suggérés, dérivés des mots-clés sur lesquels l'URL se positionne
+          déjà. Usage principal côté Mangools : pré-remplir la création d'un tracking SERPWatcher.
+
+          Le format de réponse est identique à celui de `competitor-keywords`
+          (`competitorId`, `url_type`, `location`, `competitors`, `keywords`).
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Description                  |
+          | ------------- | ------- | ------ | ---------------------------- |
+          | `url`         | string  | oui    | URL / domaine / sous-domaine |
+          | `location_id` | integer | oui    | ID de localisation           |
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+          re-décomptée.
+      - info:
+          name: Keyword Gap Analysis
+          type: http
+          seq: 5
+          description: Mots-clés sur lesquels tes concurrents se positionnent et pas toi.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/gap-analysis"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "domain": "mangools.com",
+                "competitors": [
+                  "ahrefs.com",
+                  "semrush.com"
+                ],
+                "location_id": 2840
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Keyword Gap Analysis
+
+          `POST /kwfinder/gap-analysis`
+
+          L'analyse de content gap classique : trouve les mots-clés sur lesquels tes concurrents se
+          positionnent mais pas ton domaine. Compare ton domaine à **1 à 5 concurrents**.
+
+          La réponse est triée par opportunité — les mots-clés sur lesquels *tous* les concurrents se
+          positionnent et toi pas arrivent en premier. Chaque mot-clé porte son volume de recherche,
+          sa difficulté, son CPC et l'URL de positionnement de chaque concurrent.
+
+          ## Corps de la requête
+
+          | Champ         | Type            | Requis | Défaut | Contrainte      | Description                        |
+          | ------------- | --------------- | ------ | ------ | --------------- | ---------------------------------- |
+          | `domain`      | string          | oui    | —      | —               | Ton domaine à analyser             |
+          | `competitors` | array\<string\> | oui    | —      | 1 à 5 éléments  | Domaines concurrents               |
+          | `location_id` | integer         | oui    | —      | —               | Localisation de l'analyse          |
+          | `page`        | integer         | non    | `1`    | `>= 1`          | Pagination — plans Premium/Agency  |
+
+          Le champ `isAllowedPagination` de la réponse indique si ton plan autorise la pagination.
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h est servie
+          depuis le cache.
+    docs: |-
+      Analyse concurrentielle : mots-clés sur lesquels un domaine ou une URL se positionne,
+      domaines qui lui disputent ces mots-clés, suggestions de mots-clés à tracker, et analyse
+      de l'écart de couverture face à des concurrents.
+
+      Ces endpoints décomptent le quota **Keyword lookups** ; une requête identique dans les
+      24 h n'est pas re-décomptée.
+
+      Ordre d'appel recommandé : `competitor-keywords` d'abord — `competitor-domain` exige un
+      lookup `competitor-keywords` sur la même URL dans les 24 h qui précèdent.
+  - info:
+      name: Keyword Difficulty
+      type: folder
+      seq: 3
+      description: Métriques d'autorité d'URL utilisées dans le calcul de la difficulté.
+    items:
+      - info:
+          name: Get url-metrics for url
+          type: http
+          seq: 1
+          description: Score d'autorité et backlinks d'une URL, signal d'entrée du calcul de KD.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/kd/url-metrics?url=https%3A%2F%2Fmangools.com"
+          params:
+            - name: url
+              value: https://mangools.com
+              type: query
+              description: URL cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get url-metrics for url
+
+          `GET /kwfinder/kd/url-metrics`
+
+          Métriques de difficulté (KD) pour une URL : le score d'autorité utilisé comme signal
+          d'entrée dans le calcul de la difficulté de mot-clé de KWFinder.
+
+          La réponse contient `url_type`, `available_links` et un tableau `links` détaillant les
+          backlinks (source, cible, ancre, Trust/Citation Flow, dates de crawl, nofollow, etc.).
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description |
+          | ----- | ------ | ------ | ----------- |
+          | `url` | string | oui    | URL cible   |
+
+          ## Limites
+
+          Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h est servie
+          depuis le cache.
+      - info:
+          name: Get KD lookup history
+          type: http
+          seq: 2
+          description: Historique des lookups d'autorité d'URL effectués via /kwfinder/kd/url-metrics.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/kd/requests"
+          params:
+            - name: limit
+              value: "25"
+              type: query
+              description: Nombre de résultats, max 25. Optionnel.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get KD lookup history
+
+          `GET /kwfinder/kd/requests`
+
+          Historique des lookups de difficulté d'URL récemment effectués via
+          `GET /kwfinder/kd/url-metrics`. Chaque entrée porte l'URL et le score d'autorité retourné
+          à ce moment-là — de quoi reconstruire un panneau « URL metrics récentes » côté client.
+
+          ## Paramètres
+
+          | Nom     | Type    | Requis | Contrainte | Description           |
+          | ------- | ------- | ------ | ---------- | --------------------- |
+          | `limit` | integer | non    | max `25`   | Nombre de résultats   |
+    docs: |-
+      Signaux d'entrée du score de difficulté (KD) de KWFinder : autorité d'une URL et historique
+      des lookups KD déjà effectués sur le compte.
+  - info:
+      name: Lists
+      type: folder
+      seq: 4
+      description: CRUD sur les listes de mots-clés enregistrées du compte.
+    items:
+      - info:
+          name: Get all lists
+          type: http
+          seq: 1
+          description: Toutes les listes de mots-clés du compte, de la plus récente à la plus ancienne.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/lists"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all lists
+
+          `GET /kwfinder/lists`
+
+          Retourne toutes les listes de mots-clés enregistrées sur le compte, triées du plus récent
+          au plus ancien. Chaque entrée porte son `name`, son `user_id`, ses `keyword_ids` et son
+          `created_at`.
+
+          Pour obtenir les **données complètes** des mots-clés d'une liste (volume, CPC, difficulté…),
+          utilise `GET /kwfinder/lists/{list_id}`.
+
+          Aucun paramètre.
+
+          > La réponse ne contient pas de champ `_id` dans l'exemple de la doc Mangools, alors que
+          > les autres endpoints en attendent un comme `list_id`. Inspecte une réponse réelle pour
+          > identifier le champ à réutiliser dans `{{listId}}`.
+      - info:
+          name: Add new list
+          type: http
+          seq: 2
+          description: Crée une nouvelle liste de mots-clés sur le compte.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/lists"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "name": "My Awesome Keyword List",
+                "keyword_ids": []
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Add new list
+
+          `POST /kwfinder/lists`
+
+          Crée une nouvelle liste de mots-clés sur le compte.
+
+          ## Corps de la requête
+
+          | Champ         | Type            | Requis | Description                                          |
+          | ------------- | --------------- | ------ | ---------------------------------------------------- |
+          | `name`        | string          | oui    | Nom de la liste                                      |
+          | `keyword_ids` | array\<string\> | oui    | IDs de mots-clés — tableau vide pour une liste vide   |
+
+          La réponse renvoie la liste créée (`name`, `user_id`, `keyword_ids`, `created_at`).
+
+          ## Limites
+
+          Créer plus de listes que ne l'autorise ton plan renvoie **HTTP 400**.
+      - info:
+          name: Get items in List, filter by list ID
+          type: http
+          seq: 3
+          description: Mots-clés d'une liste avec leurs métriques complètes. Export CSV possible.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/lists/:list_id?fields=kw,sv,lid,cpc,ppc,seo,msv"
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste à afficher. Obligatoire.
+            - name: fields
+              value: kw,sv,lid,cpc,ppc,seo,msv
+              type: query
+              description: Colonnes à retourner. Documenté comme obligatoire — voir docs.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get items in List, filter by list ID
+
+          `GET /kwfinder/lists/{list_id}`
+
+          Retourne les mots-clés d'une liste avec leurs données complètes : volume de recherche, CPC,
+          PPC, difficulté SEO, historique et métriques de localisation. La réponse contient
+          `keywords` et le bloc `list` décrivant la liste elle-même.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type   | Requis | Description                 |
+          | --------- | ----------- | ------ | ------ | --------------------------- |
+          | `list_id` | path        | string | oui    | ID de la liste à afficher   |
+          | `fields`  | query       | string | ⚠︎ voir ci-dessous | Colonnes à retourner |
+
+          ## À propos de `fields`
+
+          La doc Mangools annonce `fields` comme **obligatoire**, ce qui est inhabituel pour un
+          paramètre de filtrage de colonnes et n'a pas pu être confirmé autrement que par la page de
+          doc elle-même. La requête est donc pré-remplie avec **l'ensemble complet des colonnes**
+          (`kw,sv,lid,cpc,ppc,seo,msv`, la liste documentée pour l'export CSV) : ça satisfait la
+          contrainte tout en retournant toutes les données. Restreins la valeur si tu veux filtrer,
+          ou désactive le paramètre pour vérifier s'il est réellement requis.
+
+          ## Export CSV
+
+          L'endpoint supporte l'export CSV via le header `Accept: text/csv` ou un suffixe `.csv`
+          dans l'URL. Le header `Accept: application/json` hérité du niveau collection doit alors
+          être surchargé sur cette requête.
+      - info:
+          name: Update List name
+          type: http
+          seq: 4
+          description: Renomme une liste existante. Réponse 204 sans corps.
+        http:
+          method: PATCH
+          url: "{{baseUrl}}/kwfinder/lists/:list_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste à renommer. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "name": "My Awesome Keyword List"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Update List name
+
+          `PATCH /kwfinder/lists/{list_id}`
+
+          Renomme une liste de mots-clés existante. Retourne **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type   | Requis | Description                |
+          | --------- | ----------- | ------ | ------ | -------------------------- |
+          | `list_id` | path        | string | oui    | ID de la liste à renommer  |
+          | `name`    | body        | string | oui    | Nouveau nom de la liste    |
+
+          > La doc Mangools est ambiguë sur le type de `list_id` pour ce endpoint précis (`string`
+          > vs `integer` selon les passages) ; les autres endpoints de la famille le documentent
+          > comme `string`.
+      - info:
+          name: Remove custom list
+          type: http
+          seq: 5
+          description: Supprime une liste. Les données mots-clés ne sont pas affectées. Réponse 204.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/kwfinder/lists/:list_id"
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste à supprimer. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Remove custom list
+
+          `DELETE /kwfinder/lists/{list_id}`
+
+          Supprime une liste de mots-clés du compte. **Les données des mots-clés référencés ne sont
+          pas affectées** et restent disponibles dans les autres lookups. Retourne
+          **204 No Content**.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type   | Requis | Description                |
+          | --------- | ----------- | ------ | ------ | -------------------------- |
+          | `list_id` | path        | string | oui    | ID de la liste à supprimer |
+      - info:
+          name: Add new keywords to the list
+          type: http
+          seq: 6
+          description: Ajoute des mots-clés à une liste existante. Réponse 204.
+        http:
+          method: POST
+          url: "{{baseUrl}}/kwfinder/lists/:list_id/keyword"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste cible. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "keyword_ids": [
+                  "916647301d98e2ec41df257cbdf97ac0"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Add new keywords to the list
+
+          `POST /kwfinder/lists/{list_id}/keyword`
+
+          Ajoute un ou plusieurs mots-clés à une liste existante. Retourne **204 No Content**.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type            | Requis | Description                       |
+          | ------------- | ----------- | --------------- | ------ | --------------------------------- |
+          | `list_id`     | path        | string          | oui    | ID de la liste cible              |
+          | `keyword_ids` | body        | array\<string\> | oui    | Tableau non vide d'IDs de mots-clés |
+
+          ## Comportement
+
+          - Les **doublons sont gérés silencieusement** : un mot-clé déjà présent n'est pas ajouté
+            deux fois.
+          - Retourne **HTTP 403** si l'ajout dépasserait le nombre maximum de mots-clés autorisé
+            par liste sur ton plan.
+      - info:
+          name: Remove keywords from the list
+          type: http
+          seq: 7
+          description: Retire des mots-clés d'une liste. Réponse 204.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/kwfinder/lists/:list_id/keyword"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste cible. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "keyword_ids": [
+                  "916647301d98e2ec41df257cbdf97ac0"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Remove keywords from the list
+
+          `DELETE /kwfinder/lists/{list_id}/keyword`
+
+          Retire un ou plusieurs mots-clés d'une liste. Les mots-clés absents de la liste sont
+          **ignorés silencieusement**. Retourne **204 No Content**.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type            | Requis | Description                       |
+          | ------------- | ----------- | --------------- | ------ | --------------------------------- |
+          | `list_id`     | path        | string          | oui    | ID de la liste cible              |
+          | `keyword_ids` | body        | array\<string\> | oui    | IDs de mots-clés à retirer        |
+
+          > La doc Mangools indique bien de passer `keyword_ids` dans le corps, mais ne publie pas
+          > de table de schéma pour ce endpoint et son exemple cURL envoie un corps vide (`{}`).
+          > Le corps ci-dessus est calqué sur le `POST` symétrique — **schéma non confirmé
+          > textuellement**.
+    docs: |-
+      Gestion des listes de mots-clés sauvegardées. Ce sont des opérations de gestion de compte :
+      aucune des pages de doc Mangools ne mentionne de décompte du quota *Keyword lookups* pour
+      ces endpoints.
+
+      Les requêtes qui ciblent une liste précise utilisent la variable d'environnement
+      `{{listId}}` — récupère un ID via **Get all lists** et renseigne-la dans l'environnement.
+
+      Les `keyword_ids` manipulés ici sont les `_id` retournés par les endpoints producteurs de
+      mots-clés (`related-keywords`, `keyword-imports`, `competitor-keywords`, `serps`…).
+  - info:
+      name: Locations
+      type: folder
+      seq: 5
+      description: Résolution des IDs de géociblage, partagés par tous les produits Mangools.
+    items:
+      - info:
+          name: Get list of all locations
+          type: http
+          seq: 1
+          description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations?query=New%20York"
+          params:
+            - name: query
+              value: New York
+              type: query
+              description: Nom de la localisation recherchée. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of all locations
+
+          `GET /mangools/locations`
+
+          Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou
+          ville. Retourne jusqu'à **100 localisations actives** correspondantes, triées par type
+          puis par nom.
+
+          Chaque entrée porte `_id` (la valeur à utiliser comme `location_id`), `canonical_name`,
+          `country_code`, `google_domain`, `target_type` (`Country` / `State` / `City`…),
+          `parent_id` et `tld`.
+
+          ## Paramètres
+
+          | Nom     | Type   | Requis | Description                              |
+          | ------- | ------ | ------ | ---------------------------------------- |
+          | `query` | string | oui    | Nom du lieu (pays / région / ville)      |
+
+          ## Portée
+
+          Endpoint **partagé** : les mêmes `location_id` sont utilisés par KWFinder, SERPChecker,
+          SERPWatcher et AI Search Watcher.
+
+          > Le champ `_id` est retourné tantôt comme chaîne (`"21167"`), tantôt comme entier
+          > (`1023191`) dans l'exemple officiel de Mangools. Prévois les deux côté client.
+      - info:
+          name: Get detail of location
+          type: http
+          seq: 2
+          description: Résout un location_id en nom canonique, code pays et hiérarchie.
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations/:location"
+          params:
+            - name: location
+              value: "21167"
+              type: path
+              description: ID de la localisation à résoudre. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of location
+
+          `GET /mangools/locations/{location}`
+
+          Récupère une localisation unique par son ID, et résout son nom canonique, son code pays et
+          sa hiérarchie (`parent_id`).
+
+          ## Paramètres
+
+          | Nom        | Emplacement | Type   | Requis | Description                       |
+          | ---------- | ----------- | ------ | ------ | --------------------------------- |
+          | `location` | path        | string | oui    | ID de la localisation (ex. 21167) |
+
+          ## Erreurs
+
+          **404 Not Found** si l'ID de localisation est inconnu.
+
+          ## Portée
+
+          Endpoint **partagé** : fonctionne pour KWFinder, SERPChecker, SERPWatcher et AI Search
+          Watcher.
+    docs: |-
+      Ces deux endpoints vivent sous `/mangools/` et non `/kwfinder/` : les `location_id` sont
+      **partagés entre KWFinder, SERPChecker, SERPWatcher et AI Search Watcher**, partout où un
+      endpoint accepte un paramètre de localisation.
+
+      Il n'existe pas de liste statique exhaustive de `location_id` dans la doc — sauf pour
+      `competitor-keywords`, restreint à une liste fermée de pays (voir sa documentation).
+      Pour tout le reste, interroge ces endpoints : par nom via `GET /mangools/locations`,
+      par ID via `GET /mangools/locations/{location}`.
+  - info:
+      name: Account
+      type: folder
+      seq: 6
+      description: Quotas restants et historique des lookups du compte.
+    items:
+      - info:
+          name: Get current and free limits
+          type: http
+          seq: 1
+          description: Usage et quotas restants sur l'ensemble des ressources Mangools.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/limits"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get current and free limits
+
+          `GET /kwfinder/limits`
+
+          Usage courant et quotas restants sur **toutes** les ressources Mangools — Keyword lookups,
+          SERP lookups, lignes de backlinks, mots-clés trackés, etc. Utile pour un contrôle de quota
+          avant d'envoyer des requêtes coûteuses, ou pour afficher l'usage dans un dashboard.
+
+          Aucun paramètre. N'entame aucun crédit.
+
+          ## Structure de la réponse
+
+          - `resources` — un objet par ressource, avec `limit`, `remaining` et `reset`
+            (`related-keywords`, `trends`, `serps`, `links`, `checked-keywords-ranks`,
+            `tracked_keywords`, `sch-url-metrics`, `kw-url-metrics`, `lm-url-metrics`,
+            `sp-overview`, `lm-suggest`).
+          - `competitor-keywords-rows` / `related-keywords-rows` — plafonds de lignes par requête.
+          - `reqs-per-short-period` — rate limit à court terme.
+          - `tracked-keywords`, `upgraded_account`.
+      - info:
+          name: Get history of lookups
+          type: http
+          seq: 2
+          description: Historique des recherches de mots-clés récentes du compte.
+        http:
+          method: GET
+          url: "{{baseUrl}}/kwfinder/requests?limit=25"
+          params:
+            - name: limit
+              value: "25"
+              type: query
+              description: Nombre de résultats, max 25. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get history of lookups
+
+          `GET /kwfinder/requests`
+
+          Historique des recherches de mots-clés récentes du compte. Retourne à la fois les requêtes
+          `related-keywords` et les lookups de mots-clés par URL, enrichis du texte du mot-clé, du
+          rang SEO, de la localisation et de la langue — de quoi reconstruire un panneau
+          « recherches récentes » côté client.
+
+          ## Paramètres
+
+          | Nom     | Type    | Requis | Contrainte | Description         |
+          | ------- | ------- | ------ | ---------- | ------------------- |
+          | `limit` | integer | oui    | max `25`   | Nombre de résultats |
+
+          ## Note sur le path
+
+          La table d'index de la doc Mangools référence cet endpoint sous `/siteprofiler/requests` ;
+          c'est une erreur de la doc. Le path réel, confirmé par la page de détail et son exemple
+          cURL, est `/kwfinder/requests`.
+    docs: |-
+      Introspection du compte : état des quotas et historique des recherches.
+
+      `GET /kwfinder/limits` ne consomme aucun crédit — c'est le bon réflexe avant d'enchaîner
+      des requêtes coûteuses ou pour alimenter un dashboard d'usage.
+docs: |-
+  # Mangools KWFinder API
+
+  Collection couvrant les 23 endpoints documentés sur <https://apidocs.mangools.com/kwfinder/>.
+
+  ## Authentification
+
+  Toutes les requêtes s'authentifient via le header `x-access-token`. L'auth est déclarée
+  **une seule fois** ici, au niveau collection ; chaque requête porte `auth: inherit`.
+
+  Récupère ta clé sur <https://mangools.com/api-token>.
+
+  ## Configuration
+
+  Sélectionne l'environnement **Mangools** puis renseigne la variable secrète `apiKey`
+  (Bruno la stocke chiffrée hors du dépôt — elle n'est jamais écrite dans les fichiers YAML).
+
+  | Variable  | Valeur                            |
+  | --------- | --------------------------------- |
+  | `baseUrl` | `https://api.mangools.com/v3`     |
+  | `apiKey`  | secret, à saisir dans Bruno       |
+
+  ## Conventions de la collection
+
+  - Les paramètres **obligatoires** sont actifs et pré-remplis avec un exemple exécutable.
+  - Les paramètres **optionnels** sont présents mais `disabled: true`, avec une valeur d'exemple
+    et leur défaut documenté — active-les au besoin sans avoir à relire la doc.
+  - Chaque requête porte une assertion sur le code HTTP attendu, pour que `bru run` soit utile.
+
+  ## Crédits et quotas
+
+  La plupart des lookups sont décomptés du quota **Keyword lookups** (ou **SERP lookups** pour
+  `/kwfinder/serps`). Une requête strictement identique dans les 24 h n'est pas re-décomptée.
+  `GET /kwfinder/limits` renvoie l'état des quotas sans rien consommer.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec (plan/quota)
+  · `403` permissions insuffisantes · `404` ressource introuvable · `429` rate limit (backoff
+  exponentiel recommandé) · `5xx` erreur serveur.
+
+  Mangools ne documente pas le corps des réponses d'erreur. Constaté en pratique — un objet
+  `error` imbriqué, et non des champs à plat :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```
+
+  À noter : `GET /kwfinder/limits` répond **200 même avec une clé invalide**, en renvoyant
+  tous les quotas à zéro. Ne t'en sers pas comme test de validité de clé — utilise un
+  endpoint de lookup, qui répond bien 401.

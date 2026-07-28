@@ -5,8 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Nature du dépôt
 
 Dépôt de **données**, pas de code applicatif : des collections Bruno décrivant les API
-Mangools. Il n'y a ni build, ni dépendances, ni tests unitaires — l'unité de travail est un
-fichier YAML de requête. `KWfinder/` (23 endpoints) est la seule collection ; les autres
+Mangools. Pas de tests unitaires — l'unité de travail est un fichier YAML de requête. La
+seule dépendance (`yaml`) sert au script de bundling, rien d'autre. `KWfinder/`
+(23 endpoints) est la seule collection ; les autres
 produits Mangools (SERPChecker, SERPWatcher, LinkMiner, SiteProfiler) suivraient le même
 patron dans des dossiers frères, chacun étant une collection Bruno autonome.
 
@@ -33,7 +34,38 @@ query strings et les corps JSON sans dépenser un crédit ni exiger de clé vali
 `account/get-limits.yml` est le seul endpoint réel qui ne consomme rien.
 
 Bun (≥ 1.3) parse le YAML nativement via `Bun.YAML.parse` — pratique pour écrire un
-validateur ad hoc sans dépendance.
+validateur ad hoc sans dépendance. En revanche `Bun.YAML.stringify` sort du flow-style sur
+une seule ligne : inutilisable pour produire un fichier destiné à être lu ou commité, d'où
+la dépendance `yaml` dans `scripts/bundle.ts`.
+
+```bash
+bun run bundle   # régénère bundled/mangools-kwfinder.opencollection.yml
+```
+
+## Deux formes de collection, deux usages
+
+`KWfinder/` est la **source de vérité** : forme arborescente, celle que Bruno écrit sur
+disque et que consomme *Open Collection*.
+
+`bundled/mangools-kwfinder.opencollection.yml` est un **artefact généré**, jamais édité à la
+main. Il existe parce que *Import Collection* n'accepte qu'un fichier unique : la forme
+arborescente y échoue avec « No valid collections found in the selected files », puisque
+`opencollection.yml` n'a pas de clé `items` (les requêtes sont les fichiers voisins). Le
+bundle, lui, inline `items` et embarque les environnements sous `config.environments`.
+
+**Toute modification de `KWfinder/` doit être suivie de `bun run bundle`**, sinon les deux
+formes divergent silencieusement.
+
+## Vérifier une modification
+
+Les bibliothèques de Bruno sont installables et utilisables directement — s'en servir plutôt
+que de réimplémenter des contrôles :
+
+- `@usebruno/filestore` → `parseRequest` / `parseFolder` / `parseCollection` /
+  `parseEnvironment`, appelés avec `(contenu, { format: 'yml' })`. C'est le parseur exact de
+  l'app ; s'il accepte un fichier, Bruno l'acceptera.
+- `@usebruno/converters` → `openCollectionToBruno(obj)` est ce qu'exécute le bouton Import.
+  L'appliquer au bundle vérifie l'import sans ouvrir l'app.
 
 ## Format : OpenCollection YAML
 

@@ -54,4 +54,13 @@ docs: |-
   · `403` permissions insuffisantes · `404` ressource introuvable · `429` rate limit (backoff
   exponentiel recommandé) · `5xx` erreur serveur.
 
-  Le format JSON exact du corps des réponses d'erreur n'est pas documenté par Mangools.
+  Mangools ne documente pas le corps des réponses d'erreur. Constaté en pratique — un objet
+  `error` imbriqué, et non des champs à plat :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```
+
+  À noter : `GET /kwfinder/limits` répond **200 même avec une clé invalide**, en renvoyant
+  tous les quotas à zéro. Ne t'en sers pas comme test de validité de clé — utilise un
+  endpoint de lookup, qui répond bien 401.
