@@ -1,0 +1,89 @@
+info:
+  name: Get all trackings
+  type: http
+  seq: 1
+  description: Liste toutes les campagnes de suivi du compte, la plus récente d'abord.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings"
+  params:
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: >-
+        Filtre de date de début. Optionnel, aucun défaut documenté. Le format attendu n'est
+        pas publié par Mangools ; l'exemple ci-contre suit la convention YYYY-MM-DD utilisée
+        par les annotations.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: >-
+        Filtre de date de fin. Optionnel, aucun défaut documenté. Format non publié.
+      disabled: true
+    - name: is_with_deleted
+      value: "true"
+      type: query
+      description: >-
+        « Set if return also deleted trackings ». Optionnel, aucun défaut documenté ; le
+        comportement sans le paramètre est vraisemblablement d'exclure les trackings
+        supprimés. Type documenté string, pas boolean.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all trackings
+
+  `GET /serpwatcher/trackings`
+
+  Retourne toutes les campagnes de suivi de positions du compte, **triées par date de création
+  décroissante**. Chaque tracking inclut sa localisation et le nombre courant de mots-clés
+  suivis.
+
+  C'est le point d'entrée de la collection : reporte l'identifiant du tracking qui t'intéresse
+  dans la variable d'environnement `{{trackingId}}`.
+
+  ## Paramètres
+
+  | Nom               | Emplacement | Type   | Requis | Défaut         | Description                          |
+  | ----------------- | ----------- | ------ | ------ | -------------- | ------------------------------------ |
+  | `from`            | query       | string | non    | non documenté  | Filtre de date de début              |
+  | `to`              | query       | string | non    | non documenté  | Filtre de date de fin                |
+  | `is_with_deleted` | query       | string | non    | non documenté  | Inclut aussi les trackings supprimés |
+
+  Les trois sont désactivés par défaut dans cette requête.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "domain": "string",
+    "location_id": "string",
+    "location": "string",
+    "platform_id": "string",
+    "created_at": "string"
+  }
+  ```
+
+  > Le schéma publié par Mangools est un **objet unique**, alors que la description parle
+  > d'une liste de trackings. C'est vraisemblablement un artefact de leur génération Swagger
+  > (le schéma de l'élément est montré à la place du tableau) — attends-toi à un tableau.
+  > Noter aussi que ce schéma d'exemple ne contient pas de champ d'identifiant, alors qu'il en
+  > faut bien un pour appeler les autres endpoints : **le nom du champ d'id n'est pas publié**.
+
+  ## Réserves
+
+  - Aucun format, aucune valeur autorisée et aucun défaut ne sont documentés pour les trois
+    paramètres de filtre.
+  - Aucun quota ni décompte de crédits n'est mentionné sur cette page.

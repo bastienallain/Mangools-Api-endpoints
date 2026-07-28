@@ -1,0 +1,12 @@
+info:
+  name: Reference
+  type: folder
+  seq: 1
+  description: Modèles IA disponibles et résolution des IDs de géociblage.
+
+docs: |-
+  Données de référence à récupérer **avant** de créer un monitor : les `id` des modèles IA et
+  le `location_id` de la zone à suivre.
+
+  Les endpoints `/mangools/locations` sont partagés entre KWFinder, SERPChecker, SERPWatcher
+  et AI Search Watcher.

@@ -1,0 +1,91 @@
+info:
+  name: Updates tag
+  type: http
+  seq: 4
+  description: Renomme ou recolore un tag. Ici tag_id est un PATH param — voir la note. Réponse 204.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/:tag_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: tag_id
+      value: "{{tagId}}"
+      type: path
+      description: >-
+        ID du tag à modifier. Obligatoire. Attention — sur le DELETE du même dossier, tag_id
+        est un paramètre de QUERY, pas de path.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Priorité haute",
+        "color": "#e11d48"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Updates tag
+
+  `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}`
+
+  Met à jour un tag existant — son `name` et/ou sa `color`. Le changement est répercuté partout
+  où le tag est affiché : listes de mots-clés, statistiques, rapports email.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+  | `tag_id`      | **path**    | string | oui    | Tag ID      |
+
+  ## ⚠️ `tag_id` en path ici, en query sur le DELETE
+
+  C'est l'incohérence de design la plus visible de l'API SERPWatcher :
+
+  | Requête | Path documenté | Emplacement de `tag_id` |
+  | ------- | -------------- | ----------------------- |
+  | `Updates tag` (celle-ci) | `PUT …/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+  | `Deletes tag from tracking` | `DELETE …/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+
+  Ce n'est pas une erreur de documentation ni une divergence entre l'index et les pages de
+  détail : les deux formes sont cohérentes avec leurs exemples cURL respectifs. C'est l'API
+  elle-même qui est incohérente. Chaque requête de cette collection respecte la forme
+  documentée pour son endpoint — ne les uniformise pas.
+
+  ## Corps
+
+  | Champ   | Type   | Requis        | Description    |
+  | ------- | ------ | ------------- | -------------- |
+  | `name`  | string | non documenté | Libellé du tag |
+  | `color` | string | non documenté | Couleur du tag |
+
+  Le caractère obligatoire n'est publié pour aucun des deux. La formulation « son `name`
+  et/ou sa `color` » suggère que les deux sont **optionnels individuellement**, avec au moins
+  un requis — mais ce n'est pas affirmé.
+
+  Comme à la création, **le format attendu de `color` n'est pas documenté**.
+
+  ## ⚠️ Réponse contradictoire dans la documentation
+
+  La description annonce explicitement **204 No Content**, mais la page publie **aussi** un
+  corps de réponse JSON (le schéma de l'objet Tag). Les deux sont incompatibles.
+
+  Il s'agit vraisemblablement d'une réutilisation automatique du schéma de la ressource par
+  leur générateur, pas d'une réponse réelle. L'assertion de cette requête retient donc le
+  **`204` annoncé en toutes lettres par la description**, qui est la source la plus explicite.

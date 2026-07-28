@@ -1,0 +1,50 @@
+name: Mangools
+color: "#e11d48"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: Racine de l'API Mangools v3.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: trackingId
+    value: ""
+    description: >-
+      Identifiant du tracking courant. Utilisé par la quasi-totalité des requêtes de la
+      collection. Récupérable dans la réponse de « Create tracking » ou de
+      « Get all trackings ».
+
+  - name: trackedKeywordId
+    value: ""
+    description: >-
+      Identifiant d'un mot-clé suivi à l'intérieur d'un tracking. Utilisé par
+      « Get tracked keywords in tracking list ». Récupérable dans le champ `keyword_id` de
+      GET /serpwatcher/trackings/{tracking_id}/tracked-keywords.
+
+  - name: reportId
+    value: ""
+    description: >-
+      Identifiant d'un rapport email planifié. Utilisé par « Update report » et
+      « Remove report ». Récupérable via GET /serpwatcher/trackings/{tracking_id}/reports.
+
+  - name: annotationId
+    value: ""
+    description: >-
+      Identifiant d'une annotation de timeline. Utilisé par « Change annotation text » et
+      « Remove annotation ». La doc ne documente pas d'endpoint de liste des annotations :
+      elles apparaissent dans le champ `annotations` de la réponse de
+      POST /serpwatcher/trackings/{tracking_id}/stats.
+
+  - name: tagId
+    value: ""
+    description: >-
+      Identifiant d'un tag. Attention, il se passe en query param sur le DELETE et en path
+      param sur le PUT — voir les docs du dossier « Tags ». Récupérable via
+      GET /serpwatcher/tags ou GET /serpwatcher/trackings/{tracking_id}/tags.

@@ -1,0 +1,827 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools AI Search Watcher API
+  summary: Suivi de visibilité de marque dans les moteurs de réponse IA — monitors, prompts, modèles.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#22c55e"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3. Ne double pas le segment /v3 dans les paths, contrairement à ce qu'affichent les exemples de la doc AI Search Watcher.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: monitorId
+          value: ""
+          description: ID d'un monitor, retourné dans le champ _id par POST /aiwatcher/monitor.
+        - name: promptId
+          value: ""
+          description: ID d'un prompt de suivi, retourné par GET /aiwatcher/monitor/{id}/prompts.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: Reference
+      type: folder
+      seq: 1
+      description: Modèles IA disponibles et résolution des IDs de géociblage.
+    items:
+      - info:
+          name: Get available AI models
+          type: http
+          seq: 1
+          description: Modèles IA disponibles pour le suivi de marque, avec leur id numérique.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/models"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get available AI models
+
+          `GET /aiwatcher/models`
+
+          Liste des modèles IA disponibles pour le suivi de marque (ChatGPT, Gemini, Claude et
+          autres). Chaque entrée porte son `id` numérique, son chemin complet
+          (`provider/name`), son nom d'affichage et son fournisseur.
+
+          **Utilise les valeurs `id` retournées ici** pour configurer un monitor via
+          `POST /aiwatcher/monitor`.
+
+          Aucun paramètre.
+
+          ## Path
+
+          La doc affiche `/v3/aiwatcher/models` alors que l'URL serveur contient déjà `/v3`. Vérifié
+          en appelant l'API : c'est bien `{{baseUrl}}/aiwatcher/models`, avec un seul `v3` — la forme
+          doublée tombe sur la page nginx par défaut.
+
+          ## Codes de statut documentés
+
+          `200`, `500`.
+      - info:
+          name: Get list of all locations
+          type: http
+          seq: 2
+          description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations?query=New%20York"
+          params:
+            - name: query
+              value: New York
+              type: query
+              description: Nom de la localisation recherchée. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of all locations
+
+          `GET /mangools/locations`
+
+          Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou
+          ville. Retourne jusqu'à **100 localisations actives** correspondantes, triées par type puis
+          par nom.
+
+          Le champ `_id` fournit le `location_id` attendu à la création d'un monitor.
+
+          ## Paramètres
+
+          | Nom     | Type   | Requis | Description                         |
+          | ------- | ------ | ------ | ----------------------------------- |
+          | `query` | string | oui    | Nom du lieu (pays / région / ville) |
+
+          > Le champ `_id` est retourné tantôt comme chaîne (`"21167"`), tantôt comme entier
+          > (`1023191`) dans l'exemple officiel de Mangools. Prévois les deux côté client.
+      - info:
+          name: Get detail of location
+          type: http
+          seq: 3
+          description: Résout un location_id en nom canonique, code pays et hiérarchie.
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations/:location"
+          params:
+            - name: location
+              value: "21167"
+              type: path
+              description: ID de la localisation à résoudre. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of location
+
+          `GET /mangools/locations/{location}`
+
+          Récupère une localisation unique par son ID, et résout son nom canonique, son code pays et
+          sa hiérarchie (`parent_id`).
+
+          ## Paramètres
+
+          | Nom        | Emplacement | Type   | Requis | Description                       |
+          | ---------- | ----------- | ------ | ------ | --------------------------------- |
+          | `location` | path        | string | oui    | ID de la localisation (ex. 21167) |
+
+          ## Erreurs
+
+          **404 Not Found** si l'ID de localisation est inconnu.
+    docs: |-
+      Données de référence à récupérer **avant** de créer un monitor : les `id` des modèles IA et
+      le `location_id` de la zone à suivre.
+
+      Les endpoints `/mangools/locations` sont partagés entre KWFinder, SERPChecker, SERPWatcher
+      et AI Search Watcher.
+  - info:
+      name: Monitors
+      type: folder
+      seq: 2
+      description: Création, consultation, réglages et suppression des monitors de marque.
+    items:
+      - info:
+          name: Get all AI monitors for user
+          type: http
+          seq: 1
+          description: Tous les monitors de marque du compte, avec leurs métriques de visibilité.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/monitors"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all AI monitors for user
+
+          `GET /aiwatcher/monitors`
+
+          Tous les monitors AI Search Watcher du compte. Chaque monitor décrit une marque suivie à
+          travers les moteurs de réponse IA : son nom, son domaine, les modèles configurés et ses
+          métriques de visibilité courantes.
+
+          Aucun paramètre.
+
+          ## Structure de la réponse
+
+          `monitors[]`, chaque entrée portant `brand`, `brandVariations`, `domain`, `location_id`,
+          `language_id`, `platform_id`, `models`, `perception` / `perceptions`, un `share_token`, les
+          drapeaux `has_pending_changes` et `perception_stale`, et un objet `history` indexé par
+          période contenant `aggregatedStats` ventilés `overall` / `byModel` / `byPrompt`
+          (`avgVisibility`, `avgPosition`, `avgScore`, `cost`, `topBrands`).
+
+          ## Codes de statut documentés
+
+          `200`, `422`, `500`.
+      - info:
+          name: Create AI monitoring for a brand
+          type: http
+          seq: 2
+          description: Crée un monitor de marque. Réponse 201 avec l'_id du monitor.
+        http:
+          method: POST
+          url: "{{baseUrl}}/aiwatcher/monitor"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "brand": "Mangools",
+                "domain": "mangools.com",
+                "location_id": 2840,
+                "platform_id": 1,
+                "models": [1],
+                "prompts": [
+                  "quels sont les meilleurs outils de recherche de mots-clés ?"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "201"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create AI monitoring for a brand
+
+          `POST /aiwatcher/monitor`
+
+          Crée un monitor : un suivi qui mesure à quelle fréquence une marque est mentionnée et citée
+          par les moteurs de réponse IA.
+
+          Retourne **201** avec `{ "_id": "…" }` — reporte cet identifiant dans la variable
+          d'environnement `{{monitorId}}`.
+
+          ## Corps de la requête
+
+          | Champ         | Type          | Requis | Description                              |
+          | ------------- | ------------- | ------ | ---------------------------------------- |
+          | `brand`       | string        | oui    | Nom de la marque à suivre                |
+          | `domain`      | string        | oui    | Domaine de la marque                     |
+          | `location_id` | number        | oui    | Localisation du suivi                    |
+          | `platform_id` | number        | oui    | `1` = desktop, `2` = mobile              |
+          | `models`      | array         | oui    | Modèles IA à interroger                  |
+          | `prompts`     | array\<string\> | oui  | Prompts de suivi                         |
+          | `language_id` | number        | non    | Langue                                   |
+
+          Récupère les `id` de modèles via `GET /aiwatcher/models` et le `location_id` via
+          `GET /mangools/locations`.
+
+          ## Réserve sur le type de `models`
+
+          Mangools documente le corps avec `"models": ["string"]`, mais les réponses de
+          `GET /aiwatcher/monitors` et `GET /aiwatcher/monitor/{id}` renvoient `"models": [0]` —
+          des entiers, cohérents avec les `id` numériques de `GET /aiwatcher/models`. La doc se
+          contredit ; cette requête envoie des **entiers**, l'hypothèse la plus plausible. Si l'API
+          répond `422`, essaie les identifiants sous forme de chaînes.
+      - info:
+          name: Get AI monitoring detail for a brand
+          type: http
+          seq: 3
+          description: Analytics d'un monitor — mentions, citations, sentiment, visibilité.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/monitor/:id"
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor. Obligatoire.
+            - name: models
+              value: "0"
+              type: query
+              description: IDs de modèles séparés par des virgules. 0 = vue d'ensemble tous modèles. Optionnel.
+              disabled: true
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Date de début de la plage. Optionnel.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Date de fin de la plage. Optionnel.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get AI monitoring detail for a brand
+
+          `GET /aiwatcher/monitor/{id}`
+
+          Analytics détaillées d'un monitor : fréquence de mention de la marque à travers les modèles
+          et les prompts configurés, sources citées par les modèles, signaux de sentiment, et
+          évolution de la visibilité dans le temps.
+
+          ## Paramètres
+
+          | Nom      | Emplacement | Type   | Requis | Description                                           |
+          | -------- | ----------- | ------ | ------ | ----------------------------------------------------- |
+          | `id`     | path        | string | oui    | ID du monitor                                          |
+          | `models` | query       | string | non    | IDs de modèles séparés par des virgules ; `0` = tous   |
+          | `from`   | query       | date   | non    | Début de la plage                                      |
+          | `to`     | query       | date   | non    | Fin de la plage                                        |
+
+          ## Codes de statut documentés
+
+          `200`, `404`, `422`, `500`.
+      - info:
+          name: Get monitor settings
+          type: http
+          seq: 4
+          description: Configuration courante d'un monitor — marque, domaine, modèles, rapports.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/monitor/:id/settings"
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get monitor settings
+
+          `GET /aiwatcher/monitor/{id}/settings`
+
+          Configuration courante d'un monitor : nom de marque, domaine, localisation, plateforme,
+          modèles IA configurés, langue, et activation des rapports par e-mail. Pratique pour
+          pré-remplir un formulaire de réglages côté client.
+
+          Réponse : `{ location_id, platform_id, brand, domain, models, language_id, reports_active }`.
+
+          ## Paramètres
+
+          | Nom  | Emplacement | Type   | Requis | Description    |
+          | ---- | ----------- | ------ | ------ | -------------- |
+          | `id` | path        | string | oui    | ID du monitor  |
+
+          ## Codes de statut documentés
+
+          `200`, `404`, `500`.
+      - info:
+          name: Update monitor settings
+          type: http
+          seq: 5
+          description: Mise à jour partielle de la configuration d'un monitor.
+        http:
+          method: PUT
+          url: "{{baseUrl}}/aiwatcher/monitor/:id/settings"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "location_id": 2840,
+                "platform_id": 1
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Update monitor settings
+
+          `PUT /aiwatcher/monitor/{id}/settings`
+
+          Met à jour la configuration d'un monitor. **Seuls les champs présents dans le corps sont
+          modifiés** — c'est une mise à jour partielle malgré le verbe `PUT`.
+
+          Réponse : `{ "_id": "…" }`.
+
+          ## Corps de la requête
+
+          Tous les champs sont optionnels :
+
+          | Champ         | Type    | Description                  |
+          | ------------- | ------- | ---------------------------- |
+          | `location_id` | number  | Localisation                 |
+          | `platform_id` | number  | `1` = desktop, `2` = mobile  |
+          | `models`      | array   | Liste des modèles IA         |
+          | `language_id` | number  | Langue                       |
+
+          ## Réserve sur la documentation
+
+          La description annonce qu'on peut aussi changer `brand`, `domain` et `reports_active`, mais
+          ces trois champs **n'apparaissent pas** dans le schéma de corps publié. Ils sont donc
+          absents du corps pré-rempli ci-dessus ; ajoute-les à tes risques si tu en as besoin.
+
+          L'exemple cURL officiel envoie d'ailleurs un corps vide (`{}`).
+
+          ## Codes de statut documentés
+
+          `200`, `404`, `422`, `500`.
+      - info:
+          name: Delete AI monitoring for a brand
+          type: http
+          seq: 6
+          description: ⚠️ Destructif — supprime le monitor. L'historique reste consultable.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/aiwatcher/monitor/:id"
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor à supprimer. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Delete AI monitoring for a brand
+
+          `DELETE /aiwatcher/monitor/{id}`
+
+          ⚠️ **Requête destructrice.** Supprime un monitor du compte. Il cesse immédiatement de
+          collecter de nouvelles réponses ; les données historiques déjà collectées restent
+          disponibles sur le compte pour l'analytique.
+
+          Retourne **200** avec un objet vide (`{}`) — et non un `204`.
+
+          ## Paramètres
+
+          | Nom  | Emplacement | Type   | Requis | Description               |
+          | ---- | ----------- | ------ | ------ | ------------------------- |
+          | `id` | path        | string | oui    | ID du monitor à supprimer |
+
+          ## Codes de statut documentés
+
+          `200`, `404`, `422`, `500`.
+    docs: |-
+      Un *monitor* est un suivi de marque : une marque, un domaine, une localisation, une liste de
+      modèles IA et une liste de prompts. Il mesure à quelle fréquence la marque est mentionnée et
+      citée par les moteurs de réponse IA.
+
+      Récupère d'abord les `id` des modèles via `Get available AI models` et le `location_id` via
+      `Get list of all locations` (dossier « Reference »).
+
+      Après création, reporte l'`_id` retourné dans la variable d'environnement `{{monitorId}}` :
+      toutes les autres requêtes de ce dossier s'en servent.
+
+      ⚠️ `Delete AI monitoring` supprime réellement le monitor.
+  - info:
+      name: Prompts
+      type: folder
+      seq: 3
+      description: Génération, ajout, consultation et suppression des prompts de suivi.
+    items:
+      - info:
+          name: Generate AI prompts for brand monitoring
+          type: http
+          seq: 1
+          description: Propose des prompts de suivi et un résumé de perception pour une marque.
+        http:
+          method: POST
+          url: "{{baseUrl}}/aiwatcher/prompts/generate"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "brand": "Mangools",
+                "domain": "mangools.com",
+                "location_id": 2840,
+                "platform_id": 1
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Generate AI prompts for brand monitoring
+
+          `POST /aiwatcher/prompts/generate`
+
+          Génère des prompts de suivi suggérés et un résumé de perception de marque. Pensé pour
+          l'onboarding d'un monitor : l'utilisateur n'a pas à imaginer ses prompts lui-même.
+
+          Réponse : `{ "prompts": ["…"], "perception": "…" }` — réinjecte ces prompts dans
+          `POST /aiwatcher/monitor`.
+
+          ## Corps de la requête
+
+          | Champ         | Type   | Requis | Description                  |
+          | ------------- | ------ | ------ | ---------------------------- |
+          | `brand`       | string | oui    | Nom de la marque à analyser  |
+          | `domain`      | string | oui    | Domaine de la marque         |
+          | `location_id` | number | oui    | Localisation                 |
+          | `platform_id` | number | oui    | `1` = desktop, `2` = mobile  |
+          | `language_id` | number | non    | Langue                       |
+
+          ## Codes de statut documentés
+
+          `200`. Les autres ne sont pas publiés pour cet endpoint.
+      - info:
+          name: Get prompts of a monitor
+          type: http
+          seq: 2
+          description: Prompts attachés à un monitor, avec leur id et leur texte.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/monitor/:id/prompts"
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get prompts of a monitor
+
+          `GET /aiwatcher/monitor/{id}/prompts`
+
+          Liste des prompts de suivi attachés à un monitor. Chaque entrée porte son `_id`, son `text`
+          et son `monitor_id` — de quoi alimenter un panneau d'édition des prompts côté client.
+
+          Reporte un `_id` dans la variable d'environnement `{{promptId}}` pour la requête
+          « Get prompt detail ».
+
+          ## Paramètres
+
+          | Nom  | Emplacement | Type   | Requis | Description   |
+          | ---- | ----------- | ------ | ------ | ------------- |
+          | `id` | path        | string | oui    | ID du monitor |
+
+          ## Réserve sur la documentation
+
+          La description parle d'une **liste** de prompts, mais l'exemple de réponse publié est un
+          **objet unique** (`{_id, text, monitor_id}`), pas un tableau. C'est vraisemblablement un
+          artefact de génération Swagger montrant le schéma d'un élément ; attends-toi plutôt à un
+          tableau, mais prévois les deux côté client.
+      - info:
+          name: Add prompts to a monitor
+          type: http
+          seq: 3
+          description: Ajoute un ou plusieurs prompts à un monitor existant.
+        http:
+          method: POST
+          url: "{{baseUrl}}/aiwatcher/monitor/:id/prompts"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: id
+              value: "{{monitorId}}"
+              type: path
+              description: ID du monitor. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "prompts": [
+                  "quel outil SEO pour la recherche de mots-clés en 2026 ?"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Add prompts to a monitor
+
+          `POST /aiwatcher/monitor/{id}/prompts`
+
+          Ajoute un ou plusieurs prompts à un monitor existant. Le monitor commencera à collecter des
+          réponses pour ces nouveaux prompts, sur tous les modèles configurés, **au prochain cycle
+          programmé** — pas immédiatement.
+
+          Réponse : `{ "added_count": n }`.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type            | Requis | Contrainte      | Description       |
+          | --------- | ----------- | --------------- | ------ | --------------- | ----------------- |
+          | `id`      | path        | string          | oui    | —               | ID du monitor     |
+          | `prompts` | body        | array\<string\> | oui    | au moins 1 item | Prompts à ajouter |
+
+          ## Codes de statut documentés
+
+          `200`, `404`.
+      - info:
+          name: Get prompt detail
+          type: http
+          seq: 4
+          description: Métriques d'un prompt — réponses par modèle, mentions, citations, séries.
+        http:
+          method: GET
+          url: "{{baseUrl}}/aiwatcher/prompt/:id"
+          params:
+            - name: id
+              value: "{{promptId}}"
+              type: path
+              description: ID du prompt. Obligatoire.
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Date de début des métriques (YYYY-MM-DD). Optionnel.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Date de fin des métriques (YYYY-MM-DD). Optionnel.
+              disabled: true
+            - name: models
+              value: "1"
+              type: query
+              description: Filtre par IDs de modèles. Optionnel.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get prompt detail
+
+          `GET /aiwatcher/prompt/{id}`
+
+          Métriques détaillées d'un prompt de suivi : comment chaque modèle IA configuré y répond,
+          nombre de mentions de la marque, URLs citées extraites des réponses, et évolution de la
+          visibilité dans le temps.
+
+          ## Paramètres
+
+          | Nom      | Emplacement | Type   | Requis | Description                        |
+          | -------- | ----------- | ------ | ------ | ---------------------------------- |
+          | `id`     | path        | string | oui    | ID du prompt                        |
+          | `from`   | query       | string | non    | Début des métriques, `YYYY-MM-DD`   |
+          | `to`     | query       | string | non    | Fin des métriques, `YYYY-MM-DD`     |
+          | `models` | query       | array  | non    | Filtre par IDs de modèles           |
+
+          ## Structure de la réponse
+
+          `dateRange`, `filters`, `prompt` (`_id`, `text`, dates), `metrics`, `timeSeries[]`
+          (`date`, `score`, `visibility`, `position`), `topBrands[]` et `topDomains[]`.
+
+          ## Codes de statut documentés
+
+          `200`, `404`.
+      - info:
+          name: Delete prompts
+          type: http
+          seq: 5
+          description: ⚠️ Destructif — suppression en masse de prompts, tous monitors confondus.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/aiwatcher/prompts"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "prompt_ids": [
+                  "{{promptId}}"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Delete prompts
+
+          `DELETE /aiwatcher/prompts`
+
+          ⚠️ **Requête destructrice.** Supprime un ou plusieurs prompts de suivi, **à travers
+          plusieurs monitors**, en un seul appel en masse.
+
+          Les prompts restants sur les monitors touchés continuent de collecter des réponses au
+          prochain cycle programmé.
+
+          Réponse : `{ "deleted_count": n }`.
+
+          ## Corps de la requête
+
+          | Champ        | Type            | Requis | Contrainte      | Description             |
+          | ------------ | --------------- | ------ | --------------- | ----------------------- |
+          | `prompt_ids` | array\<string\> | oui    | au moins 1 item | IDs des prompts à supprimer |
+
+          ## Codes de statut documentés
+
+          `200`, `422` (corps vide pour le 422).
+    docs: |-
+      Les *prompts* sont les questions posées aux moteurs de réponse IA pour mesurer si la marque
+      y est mentionnée et citée.
+
+      `Generate AI prompts` en propose automatiquement à partir de la marque et du domaine — utile
+      à l'onboarding, pour éviter d'avoir à les écrire soi-même.
+
+      ⚠️ `Delete prompts` supprime réellement des prompts, en masse et à travers plusieurs
+      monitors.
+docs: |-
+  # Mangools AI Search Watcher API
+
+  Collection couvrant les 14 endpoints documentés sur
+  <https://apidocs.mangools.com/ai-search-watcher/>.
+
+  Le produit mesure à quelle fréquence une marque est mentionnée et citée par les moteurs de
+  réponse IA (ChatGPT, Gemini, Claude et autres), à partir de *prompts* de suivi.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## ⚠️ Un path que la documentation Mangools donne faux
+
+  La doc affiche les paths de ce produit avec un préfixe `/v3` **déjà contenu dans l'URL
+  serveur**, ce qui produit des exemples cURL en `https://api.mangools.com/v3/v3/aiwatcher/…`.
+
+  C'est une erreur de leur documentation, vérifiée en appelant l'API :
+
+  | URL testée | Réponse |
+  | ---------- | ------- |
+  | `https://api.mangools.com/v3/aiwatcher/models` | `401` `{"error":{"type":"AuthError",…}}` — la route existe |
+  | `https://api.mangools.com/v3/v3/aiwatcher/models` | page nginx par défaut — la route n'existe pas |
+
+  Cette collection utilise donc `{{baseUrl}}/aiwatcher/…`, avec un seul `v3`. Les endpoints
+  `/mangools/locations` ne sont pas touchés par ce bug côté doc.
+
+  ## Flux typique
+
+  1. `Get available AI models` → récupère les `id` numériques des modèles.
+  2. `Generate AI prompts` → propose des prompts de suivi et un résumé de perception de marque.
+  3. `Create AI monitoring` → crée le monitor avec marque, domaine, modèles et prompts.
+  4. `Get AI monitoring detail` → analytics : mentions, citations, sentiment, visibilité.
+
+  Reporte l'`_id` du monitor créé dans la variable `{{monitorId}}`, et un identifiant de
+  prompt dans `{{promptId}}`.
+
+  ## ⚠️ Requêtes destructrices
+
+  `Delete AI monitoring` et `Delete prompts` suppriment réellement des données du compte. Ne
+  lance pas la collection entière avec `bru run` sans y penser.
+
+  ## Réserves sur la documentation
+
+  - **Type de `models`** : le corps de `POST /aiwatcher/monitor` documente `["string"]`, alors
+    que les réponses `GET /monitors` et `GET /monitor/{id}` renvoient `[0]`, cohérent avec les
+    `id` numériques de `GET /aiwatcher/models`. La doc se contredit ; les IDs numériques sont
+    le choix le plus plausible.
+  - **`GET /monitor/{id}/prompts`** : la description parle d'une *liste* de prompts mais
+    l'exemple montre un objet unique. Vraisemblablement un artefact de génération Swagger.
+
+  ## Crédits
+
+  Aucune des 14 pages ne documente de décompte de crédits.
+
+  ## Codes d'erreur
+
+  `400` · `401` clé invalide · `403` · `404` ressource introuvable · `422` corps invalide
+  · `500` erreur serveur. Format du corps d'erreur, constaté en appelant l'API :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

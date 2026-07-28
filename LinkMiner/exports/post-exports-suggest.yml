@@ -1,0 +1,82 @@
+info:
+  name: Get suggestions for url
+  type: http
+  seq: 3
+  description: Cibles proches, volume de backlinks et coût d'export estimé. Aucun paramètre documenté.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/linkminer/exports/suggest/"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get suggestions for url
+
+  `POST /linkminer/exports/suggest/`
+
+  Titre exact de la doc source, coquille comprise : « Get suggestions for url (suggestion is -
+  similar url, count of backlinks for this url, expected cost for **simialr** url) ».
+
+  « a list of related targets (root domain, subdomain, exact URL, and protocol variants)
+  together with the number of backlinks indexed for each target and the estimated export
+  cost. » (verbatim)
+
+  À appeler **avant** `POST /linkminer/exports`, qui « requires a matching suggestion ».
+
+  ## Paramètres
+
+  | Emplacement | Documenté |
+  | ----------- | --------- |
+  | path        | aucun     |
+  | query       | **aucun** |
+  | corps       | **aucun** |
+
+  ## Trou de documentation : l'URL cible n'a nulle part où aller
+
+  Même constat que sur `POST /linkminer/exports`, et plus flagrant encore puisque l'endpoint
+  s'appelle littéralement « suggestions **for url** » : aucune section body, aucun schéma,
+  aucun paramètre de query — pas même `url` — et un cURL nu :
+
+  ```bash
+  curl -X POST "https://api.mangools.com/v3/linkminer/exports/suggest/"
+  ```
+
+  Confirmé par extraction stricte ciblée. Cette requête reproduit le cURL officiel et
+  **n'envoie aucun corps**. Le corps ci-dessous est une **hypothèse non confirmée**, par
+  analogie avec `/linkminer/links` et `/linkminer/url-metrics` — à valider contre l'API avant
+  usage, avec le header `Content-Type: application/json` :
+
+  ```json
+  { "url": "mangools.com" }
+  ```
+
+  ## Réponse : 204 vide, incompatible avec la description
+
+  Statut affiché : **204**, corps **vide**. C'est contradictoire avec la description, qui
+  promet une liste de cibles avec leur nombre de backlinks et leur coût : un 204 ne transporte
+  par définition aucun corps, donc aucune suggestion. L'un des deux est faux, la doc ne permet
+  pas de dire lequel.
+
+  **L'assertion de cette requête porte sur `204`**, le statut effectivement affiché sur la
+  page. Si l'API renvoie en réalité un 200 avec la liste de suggestions — l'hypothèse la plus
+  probable au vu de la description —, bascule l'assertion sur `"200"`.
+
+  ## Chemin avec slash final
+
+  Le path est publié **avec** un slash final (`/exports/suggest/`) sur sa propre page, mais
+  **sans** dans le prérequis de `POST /linkminer/exports` (`/exports/suggest`). La collection
+  retient la forme de la page de l'endpoint, qui est aussi celle de son cURL.
+
+  ## Crédits
+
+  Non documenté. La suggestion sert précisément à connaître le coût *avant* de le payer sur
+  le quota *Backlink rows* à la création de l'export.

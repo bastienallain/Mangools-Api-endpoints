@@ -1,0 +1,59 @@
+info:
+  name: Get list of all exports
+  type: http
+  seq: 1
+  description: Tous les exports CSV créés, triés par created_at (plus récent d'abord).
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/exports"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of all exports, sorted by created_at
+
+  `GET /linkminer/exports`
+
+  « Get all full backlink CSV exports you have created, sorted by creation date (newest
+  first). » Chaque entrée inclut l'URL cible, les filtres appliqués, le coût et l'état de
+  traitement. Une fois l'export prêt, un champ `downloadURL` pointe vers le fichier CSV.
+
+  C'est l'endpoint de **polling** après `POST /linkminer/exports` : la génération est
+  asynchrone, il n'y a pas de webhook documenté.
+
+  ## Paramètres
+
+  Aucun — ni path, ni query. Pas de pagination ni de filtre documentés, ce qui est notable
+  pour une ressource qui s'accumule dans le temps.
+
+  ## Rétention
+
+  « Exports older than 60 days are archived and no longer available for download. »
+  (verbatim) — le `downloadURL` d'un export ancien cesse donc de fonctionner, sans que la doc
+  précise si l'entrée disparaît de cette liste ou si elle y reste avec un état « archivé ».
+
+  ## Réserve sur la documentation source
+
+  Le statut de réponse affiché est **200**, mais **aucun corps n'est publié** : la page montre
+  l'indicateur « 200 » avec le libellé « Empty », sans schéma JSON. Confirmé par deux
+  extractions indépendantes. Les champs cités par la description (URL cible, filtres, coût,
+  état, `downloadURL`) proviennent donc du **texte de la page**, pas d'un exemple structuré :
+  leurs noms exacts, sauf `downloadURL`, ne sont pas connus.
+
+  ## Prérequis
+
+  Clé API valide (header `x-access-token`) — c'est le seul prérequis mentionné.
+
+  ## Crédits
+
+  Non documenté pour la lecture de la liste. C'est la **création** de l'export qui décompte
+  le quota *Backlink rows*.

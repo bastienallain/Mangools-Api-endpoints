@@ -1,0 +1,855 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools LinkMiner API
+  summary: Analyse de backlinks — profil de liens, métriques d'URL, favoris et exports CSV.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#ec4899"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: targetUrl
+          value: mangools.com
+          description: Cible analysée par LinkMiner — URL, domaine, sous-domaine ou path. Utilisée par GET /linkminer/links et GET /linkminer/url-metrics.
+        - name: linkId
+          value: ""
+          description: Identifiant d'un backlink, attendu par PATCH /linkminer/favorite-links/{link_id}. C'est le champ `_id` d'un lien retourné par GET /linkminer/links — une chaîne hexadécimale (ex. c1030729bd419e238a1e50351361fa56), malgré le type `integer` affiché par la documentation Mangools.
+        - name: listId
+          value: ""
+          description: Identifiant d'une liste de favoris, attendu par GET /linkminer/favorites/{link_id} et DELETE /linkminer/favorites/{list_id} — deux noms différents pour la même ressource dans la documentation source. Récupérable via GET /linkminer/favorites.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: Links
+      type: folder
+      seq: 1
+      description: Profil de backlinks d'une cible et métriques agrégées de cette cible.
+    items:
+      - info:
+          name: Get backlinks
+          type: http
+          seq: 1
+          description: Backlinks d'une URL, d'un domaine ou d'un path — 500 par page.
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/links?url={{targetUrl}}&source=0&page=0&links_per_domain=1"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL, domaine ou path à analyser. Obligatoire.
+            - name: source
+              value: "0"
+              type: query
+              description: Filtre de source — 0 = all (défaut), 1 = new, 2 = lost. Obligatoire.
+            - name: page
+              value: "0"
+              type: query
+              description: Numéro de page, 0-indexé, 500 liens par page. Obligatoire.
+            - name: links_per_domain
+              value: "1"
+              type: query
+              description: 0 = tous les liens, 1 = un seul lien par domaine référent. Obligatoire. La doc recommande 1 « for optimal quality results ».
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get backlinks
+
+          `GET /linkminer/links`
+
+          Liste des backlinks pointant vers une URL, un domaine ou un path, **jusqu'à 500 par page**.
+          La pagination se fait via `page`. La documentation recommande `links_per_domain=1` « for
+          optimal quality results » (formulation rapportée par le scraping, non garantie verbatim).
+
+          ## Paramètres
+
+          | Nom                | Emplacement | Type    | Requis | Défaut | Description                                   |
+          | ------------------ | ----------- | ------- | ------ | ------ | --------------------------------------------- |
+          | `url`              | query       | string  | oui    | —      | URL, domaine ou path à analyser               |
+          | `source`           | query       | integer | oui    | `0`    | `0` = all, `1` = new, `2` = lost              |
+          | `page`             | query       | integer | oui    | —      | Numéro de page, 0-indexé, 500 liens par page  |
+          | `links_per_domain` | query       | integer | oui    | —      | `0` = tous, `1` = un lien par domaine référent |
+
+          Les quatre paramètres sont documentés comme **obligatoires**, y compris `source` qui a
+          pourtant un défaut affiché — ils sont donc tous actifs ici.
+
+          ## Réponse
+
+          Objet `{ url_type, available_links, links[] }`. Chaque lien porte notamment `source`,
+          `target`, `anchor`, `type`, `first_seen` / `last_seen` / `last_crawl`, les métriques
+          Majestic `source_tf` / `source_cf` / `target_tf` / `target_cf`, les drapeaux
+          `no_follow` / `redirect` / `frame` / `image` / `deleted`, et l'identifiant `_id`.
+
+          C'est le **seul endpoint LinkMiner pour lequel cet exemple de réponse a du sens** : la doc
+          source le recopie à l'identique sur au moins cinq autres pages où il est incohérent
+          (voir `links/get-url-metrics.yml`, le dossier « Favorites » et `account/get-requests.yml`).
+
+          ## Chaînage
+
+          Le champ `_id` d'un lien est le `link_id` attendu par
+          `PATCH /linkminer/favorite-links/{link_id}`. C'est une **chaîne hexadécimale**
+          (`"c1030729bd419e238a1e50351361fa56"` dans l'exemple officiel) — reporte-la dans
+          `{{linkId}}`.
+
+          ## Crédits
+
+          « Each request is counted towards to your **Backlink rows** limit. It is reduced for each
+          returned link. » (rapporté verbatim). Autrement dit, le coût croît avec le nombre de liens
+          retournés, pas avec le nombre d'appels.
+
+          ## Filtres absents de la documentation
+
+          Rien ne permet, dans les paramètres documentés, de filtrer par nofollow/dofollow, par
+          Trust Flow / Citation Flow, par plage de dates ou par type de lien : ces informations
+          n'existent **qu'en sortie**, dans les champs `no_follow`, `source_tf`, `first_seen`,
+          `type`… Seuls `source` et `links_per_domain` sont des filtres. Le tri côté client reste
+          donc la seule option.
+      - info:
+          name: Get url metrics for target URL
+          type: http
+          seq: 2
+          description: Citation Flow, Trust Flow, domaines référents et nombre de backlinks d'une cible.
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/url-metrics?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL, domaine ou sous-domaine cible. Obligatoire. Documenté comme `integer` par Mangools — voir la réserve dans les docs de cette requête.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get url metrics for target URL
+
+          `GET /linkminer/url-metrics`
+
+          Métriques SEO d'une cible unique : Citation Flow, Trust Flow, nombre de domaines référents,
+          nombre de backlinks, et la source des données (Majestic). Fonctionne sur une URL, un
+          domaine ou un sous-domaine.
+
+          ## Paramètres
+
+          | Nom   | Emplacement | Type       | Requis | Défaut | Description  |
+          | ----- | ----------- | ---------- | ------ | ------ | ------------ |
+          | `url` | query       | integer ⚠️ | oui    | —      | « Target URL » |
+
+          ## Deux réserves sur la documentation source
+
+          **1. Le type de `url` est donné comme `integer`.** C'est le seul type publié sur cette page,
+          et l'exemple cURL officiel est cohérent avec lui : `?url=0`. Or le même paramètre, de même
+          nature, est typé `string` sur `/linkminer/links`, et la description dit bien « Target URL ».
+          Il s'agit selon toute vraisemblance d'une erreur de la doc. La collection envoie une
+          **chaîne** (`{{targetUrl}}`) parce que c'est la seule valeur qui puisse fonctionner — c'est
+          une déduction, signalée comme telle, pas une information documentée.
+
+          **2. L'exemple de réponse ne correspond pas à l'endpoint.** La page affiche exactement le
+          même corps que `/linkminer/links` — `{ url_type, available_links, links[] }` avec un
+          backlink complet « Linux Systems Analyst » — là où on attendrait un objet de métriques
+          agrégées (CF, TF, referring domains, backlinks). Confirmé par extractions répétées : c'est
+          bien ce qu'affiche la doc, pas un artefact de scraping. Le schéma réel de la réponse de cet
+          endpoint est donc **inconnu** ; ne code pas ton client sur l'exemple publié.
+
+          ## Crédits
+
+          « Counts toward your **Backlink rows** limit. Identical requests within 24 hours are reused
+          from cache. » (rapporté verbatim) — les appels répétés à l'identique dans la journée ne
+          recoûtent donc rien.
+    docs: |-
+      Cœur de LinkMiner. `links` retourne les backlinks page par page (500 max) ;
+      `url-metrics` retourne les métriques Majestic de la cible.
+
+      Les deux endpoints décomptent le quota **Backlink rows**. `links` le réduit
+      proportionnellement au nombre de liens retournés — commence par `page=0` et
+      `links_per_domain=1` avant d'élargir.
+
+      Le champ `_id` d'un lien retourné ici est le `link_id` attendu par
+      `PATCH /linkminer/favorite-links/{link_id}` (dossier « Favorites ») — reporte-le dans la
+      variable d'environnement `{{linkId}}`.
+  - info:
+      name: Favorites
+      type: folder
+      seq: 2
+      description: Backlinks mis en favori et listes de favoris du compte.
+    items:
+      - info:
+          name: Set favorite link
+          type: http
+          seq: 1
+          description: Marque ou démarque un backlink comme favori.
+        http:
+          method: PATCH
+          url: "{{baseUrl}}/linkminer/favorite-links/:link_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: link_id
+              value: "{{linkId}}"
+              type: path
+              description: "`_id` d'un lien retourné par GET /linkminer/links. Obligatoire. Documenté comme `integer`, mais les `_id` réels sont des chaînes hexadécimales."
+          body:
+            type: json
+            data: |-
+              {
+                "favorite": true
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Set favorite link
+
+          `PATCH /linkminer/favorite-links/{link_id}`
+
+          Marque — ou démarque, avec `favorite: false` — un backlink comme favori. La doc précise :
+          « The `link_id` is the `_id` of a link returned by `/linkminer/links`. » (verbatim)
+
+          ## Paramètres
+
+          | Nom        | Emplacement | Type       | Requis    | Description                          |
+          | ---------- | ----------- | ---------- | --------- | ------------------------------------ |
+          | `link_id`  | path        | integer ⚠️ | oui       | ID du lien                           |
+          | `favorite` | body        | boolean    | **non** ⚠️ | `true` pour ajouter, `false` pour retirer |
+
+          Le corps ci-dessus est **documenté** : il vient de l'exemple cURL officiel
+          (`-d '{"favorite": true}'`), il n'est pas déduit.
+
+          ## Trois réserves sur la documentation source
+
+          **1. Type de `link_id` incohérent.** La table le donne `integer` et l'exemple cURL appelle
+          `/favorite-links/0`, mais la description du même endpoint dit que c'est le `_id` d'un lien
+          de `/linkminer/links` — et cet `_id`, dans l'exemple de réponse de cette page même, vaut
+          `"c1030729bd419e238a1e50351361fa56"`, une chaîne hexadécimale. La collection envoie donc
+          une chaîne (`{{linkId}}`) : **déduction**, pas information documentée.
+
+          **2. `favorite` est marqué non requis.** Comme c'est le seul champ du corps et qu'il porte
+          toute la sémantique de l'appel, l'omettre ne laisse aucune action à effectuer. Le
+          comportement par défaut sans ce champ n'est pas documenté.
+
+          **3. L'exemple de réponse ne correspond pas à un PATCH de favori.** La page affiche un
+          statut 200 avec le corps `{ url_type, available_links, links[] }` de `/linkminer/links`.
+          Confirmé par deux extractions indépendantes : c'est bien ce qui est publié. L'assertion de
+          cette requête suit ce statut 200 ; la forme réelle du corps reste inconnue.
+
+          ## Prérequis
+
+          « Call that endpoint first for the relevant target URL; unknown `link_id` values are
+          silently ignored and the endpoint returns `null`. » (verbatim) — appelle donc
+          `GET /linkminer/links` sur la cible avant, et méfie-toi : un `link_id` inexistant
+          **n'échoue pas**, il renvoie `null` en silence.
+
+          ## Crédits
+
+          Non documenté.
+      - info:
+          name: See favorite links (toutes les listes)
+          type: http
+          seq: 2
+          description: Toutes les listes de liens favoris du compte, triées par dernière mise à jour.
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/favorites"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # See favorite links
+
+          `GET /linkminer/favorites`
+
+          Récupère toutes les listes de liens favoris enregistrées sur le compte, triées par dernière
+          mise à jour. Une liste est un regroupement **par cible** des backlinks que tu as marqués
+          d'une étoile sur les résultats de `/linkminer/links` ; chaque entrée porte son domaine
+          cible, son ID et un timestamp (résumé rapporté par le scraping, formulation possiblement
+          paraphrasée).
+
+          ## Paramètres
+
+          Aucun — ni path, ni query. « No request body required. »
+
+          ## Réserve sur la documentation source
+
+          La description annonce des **métadonnées de listes** (cible, ID, timestamp), mais l'exemple
+          de réponse publié est le corps `{ url_type, available_links, links[] }` de
+          `/linkminer/links`, c'est-à-dire une liste de backlinks bruts. L'écart est **interne à la
+          page elle-même** et a été confirmé par extraction stricte répétée. Le champ qui contient
+          l'ID de liste — celui qu'attendent `GET /linkminer/favorites/{link_id}` et
+          `DELETE /linkminer/favorites/{list_id}` — n'est donc **pas identifiable depuis la doc** :
+          il faut appeler l'endpoint pour le découvrir, puis le reporter dans `{{listId}}`.
+
+          ## Titre dupliqué dans l'index
+
+          La table d'index de Mangools affiche deux lignes intitulées **« See favorite links »**, l'une
+          pour `/linkminer/favorites` et l'autre pour `/linkminer/favorites/{link_id}`, sans distinguer
+          la liste globale du détail. Les noms de cette collection ont été désambiguïsés (« toutes les
+          listes » / « détail d'une liste ») ; les paths, eux, sont ceux de la doc.
+
+          ## Crédits
+
+          Non documenté.
+      - info:
+          name: See favorite links (détail d'une liste)
+          type: http
+          seq: 3
+          description: Une liste de favoris et les données complètes de chacun de ses backlinks.
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/favorites/:link_id"
+          params:
+            - name: link_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste de favoris. Obligatoire. Nommé `link_id` par la doc alors que la ressource est une liste — le DELETE équivalent l'appelle `list_id`.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # See favorite links (détail d'une liste)
+
+          `GET /linkminer/favorites/{link_id}`
+
+          « Get a single favorite-link list together with the full data of every backlink it
+          contains. » (verbatim)
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type       | Requis | Description |
+          | --------- | ----------- | ---------- | ------ | ----------- |
+          | `link_id` | path        | integer ⚠️ | oui    | « Link ID » |
+
+          ## Trois réserves sur la documentation source
+
+          **1. Nommage incohérent.** Le path param s'appelle ici `link_id`, alors que le DELETE
+          portant sur la même ressource (`DELETE /linkminer/favorites/{list_id}`) l'appelle `list_id`.
+          Les deux noms sont reproduits tels quels dans cette collection — c'est bien la doc source
+          qui diverge, pas la collection. Les deux requêtes pointent vers la même variable
+          d'environnement `{{listId}}`.
+
+          **2. Type `integer` douteux.** Comme ailleurs dans LinkMiner, l'identifiant est typé
+          `integer` et l'exemple cURL appelle `/favorites/0`, alors que les identifiants réels visibles
+          dans les exemples de réponse sont des chaînes hexadécimales. La collection envoie une chaîne
+          — **déduction**, pas information documentée.
+
+          **3. Exemple de réponse recopié.** Le corps publié est, une fois de plus, celui de
+          `/linkminer/links` : `{ url_type, available_links, links[] }`. Confirmé par deux extractions
+          indépendantes. Ici l'incohérence est moins criante que sur les autres pages — la description
+          promet bien « the full data of every backlink it contains » — mais rien n'identifie les
+          métadonnées de la liste elle-même (nom, cible, date) dans l'exemple.
+
+          ## Crédits
+
+          Non documenté.
+      - info:
+          name: Remove link from favorite list
+          type: http
+          seq: 4
+          description: Supprime une liste de favoris. Statut contradictoire dans la doc — voir docs.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/linkminer/favorites/:list_id"
+          params:
+            - name: list_id
+              value: "{{listId}}"
+              type: path
+              description: ID de la liste de favoris à supprimer. Obligatoire. Nommé `list_id` ici et `link_id` sur le GET équivalent.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Remove link from favorite list
+
+          `DELETE /linkminer/favorites/{list_id}`
+
+          « Delete a favorite-link list from your account. Does not affect the underlying backlinks
+          returned by `/linkminer/links`. Returns HTTP 204. » (verbatim)
+
+          Malgré son titre, l'opération porte sur une **liste entière**, pas sur un lien isolé : pour
+          retirer un backlink d'un favori, c'est `PATCH /linkminer/favorite-links/{link_id}` avec
+          `{"favorite": false}`.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type       | Requis | Description |
+          | --------- | ----------- | ---------- | ------ | ----------- |
+          | `list_id` | path        | integer ⚠️ | oui    | « list ID » |
+
+          Aucun corps de requête documenté — la collection n'en envoie pas.
+
+          ## Contradiction 204 vs 200 sur le statut de réponse
+
+          La page se contredit elle-même, et les deux versions ont été confirmées par deux extractions
+          strictes indépendantes :
+
+          | Source dans la page | Statut | Corps |
+          | ------------------- | ------ | ----- |
+          | Le texte de description | **204** | implicitement vide |
+          | Le bloc d'exemple de réponse | **200** | `{ url_type, available_links, links[] }` complet |
+
+          Impossible de trancher sans appeler réellement l'API. **L'assertion de cette requête porte
+          sur `200`**, c'est-à-dire sur ce que montre l'exemple. Si ton run échoue avec un 204 reçu,
+          c'est le texte qui avait raison : bascule l'assertion sur `"204"` et signale-le.
+
+          À noter que le corps montré en 200 est, une fois encore, l'exemple de backlink recopié
+          depuis `/linkminer/links` — ce qui n'a aucun sens pour une suppression et affaiblit la
+          crédibilité de la branche « 200 + corps ». Aucune des deux options n'est fiable telle quelle.
+
+          ## Autres réserves
+
+          - Type `integer` sur `list_id` alors que les identifiants réels sont des chaînes
+            hexadécimales — la collection envoie une chaîne (**déduction**).
+          - Nommage `list_id` ici vs `link_id` sur `GET /linkminer/favorites/{link_id}`, pour la même
+            ressource.
+
+          ## Crédits
+
+          Non documenté.
+    docs: |-
+      Deux ressources distinctes que la documentation Mangools nomme presque pareil :
+
+      - un **backlink favori**, marqué via `PATCH /linkminer/favorite-links/{link_id}` — le
+        `link_id` est le `_id` d'un lien de `GET /linkminer/links` (variable `{{linkId}}`) ;
+      - une **liste de favoris**, c'est-à-dire le regroupement par cible des backlinks marqués,
+        manipulée via `GET /linkminer/favorites`, `GET /linkminer/favorites/{link_id}` et
+        `DELETE /linkminer/favorites/{list_id}` (variable `{{listId}}`).
+
+      Le path param de la liste s'appelle `link_id` au GET et `list_id` au DELETE, pour la même
+      ressource. Incohérence de la doc source, reproduite telle quelle ici : les noms de `params`
+      suivent la page de chaque endpoint.
+
+      Les trois endpoints de lecture publient tous le même exemple de réponse que
+      `GET /linkminer/links` (une liste de backlinks bruts), y compris là où la description
+      annonce autre chose. Détail dans le bloc `docs` de chaque requête.
+  - info:
+      name: Exports
+      type: folder
+      seq: 3
+      description: Exports CSV du profil de backlinks complet — suggestion, création, suivi.
+    items:
+      - info:
+          name: Get list of all exports
+          type: http
+          seq: 1
+          description: Tous les exports CSV créés, triés par created_at (plus récent d'abord).
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/exports"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of all exports, sorted by created_at
+
+          `GET /linkminer/exports`
+
+          « Get all full backlink CSV exports you have created, sorted by creation date (newest
+          first). » Chaque entrée inclut l'URL cible, les filtres appliqués, le coût et l'état de
+          traitement. Une fois l'export prêt, un champ `downloadURL` pointe vers le fichier CSV.
+
+          C'est l'endpoint de **polling** après `POST /linkminer/exports` : la génération est
+          asynchrone, il n'y a pas de webhook documenté.
+
+          ## Paramètres
+
+          Aucun — ni path, ni query. Pas de pagination ni de filtre documentés, ce qui est notable
+          pour une ressource qui s'accumule dans le temps.
+
+          ## Rétention
+
+          « Exports older than 60 days are archived and no longer available for download. »
+          (verbatim) — le `downloadURL` d'un export ancien cesse donc de fonctionner, sans que la doc
+          précise si l'entrée disparaît de cette liste ou si elle y reste avec un état « archivé ».
+
+          ## Réserve sur la documentation source
+
+          Le statut de réponse affiché est **200**, mais **aucun corps n'est publié** : la page montre
+          l'indicateur « 200 » avec le libellé « Empty », sans schéma JSON. Confirmé par deux
+          extractions indépendantes. Les champs cités par la description (URL cible, filtres, coût,
+          état, `downloadURL`) proviennent donc du **texte de la page**, pas d'un exemple structuré :
+          leurs noms exacts, sauf `downloadURL`, ne sont pas connus.
+
+          ## Prérequis
+
+          Clé API valide (header `x-access-token`) — c'est le seul prérequis mentionné.
+
+          ## Crédits
+
+          Non documenté pour la lecture de la liste. C'est la **création** de l'export qui décompte
+          le quota *Backlink rows*.
+      - info:
+          name: Create new exports task
+          type: http
+          seq: 2
+          description: Crée une tâche d'export CSV asynchrone. Aucun paramètre documenté — voir docs.
+        http:
+          method: POST
+          url: "{{baseUrl}}/linkminer/exports"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create new exports task
+
+          `POST /linkminer/exports`
+
+          « Create a new full-backlink CSV export job for a target URL, domain or subdomain. The
+          export is generated asynchronously — poll `/linkminer/exports` to track state and to obtain
+          the `downloadURL` once the job completes. » (verbatim)
+
+          ## Paramètres
+
+          | Emplacement | Documenté |
+          | ----------- | --------- |
+          | path        | aucun     |
+          | query       | **aucun** |
+          | corps       | **aucun** |
+
+          ## Trou de documentation : comment désigner la cible ?
+
+          La page ne publie **aucune** section « Request Body », aucun schéma JSON, aucun paramètre de
+          query, et son exemple cURL est nu :
+
+          ```bash
+          curl -X POST "https://api.mangools.com/v3/linkminer/exports"
+          ```
+
+          Deux extractions strictes ciblées spécifiquement sur ce point l'ont confirmé. Or la
+          description dit explicitement que l'export porte sur « a target URL, domain or subdomain » :
+          il existe forcément un moyen de la spécifier. **Il n'est pas documenté.**
+
+          Cette requête est donc fidèle au cURL officiel : **elle n'envoie aucun corps**. Le corps
+          ci-dessous est une **hypothèse non confirmée**, construite par analogie avec les autres
+          endpoints LinkMiner (`url`) et avec le prérequis de suggestion — ne l'utilise qu'après
+          l'avoir validé contre l'API réelle, et ajoute alors le header `Content-Type:
+          application/json` :
+
+          ```json
+          { "url": "mangools.com" }
+          ```
+
+          Rien dans la doc ne confirme le nom de ce champ, ni comment rattacher l'appel à la
+          suggestion exigée en prérequis (identifiant de suggestion ? type de cible ? les deux ?).
+
+          ## Prérequis
+
+          « Call `POST /linkminer/exports/suggest` first for the same URL to determine the available
+          target types and the estimated cost; the export request requires a matching suggestion. »
+          (verbatim) — l'appel échoue donc sans suggestion préalable correspondante, alors même que le
+          moyen de référencer cette suggestion n'est pas documenté.
+
+          À noter : le prérequis écrit le path **sans** slash final (`/linkminer/exports/suggest`)
+          alors que la page de l'endpoint le publie **avec** (`/linkminer/exports/suggest/`).
+
+          ## Réponse
+
+          Statut affiché : **204**, corps vide. C'est cohérent avec une création asynchrone — l'état
+          et le `downloadURL` se récupèrent ensuite via `GET /linkminer/exports`. L'assertion suit ce
+          204. Aucun identifiant de tâche n'est renvoyé.
+
+          ## Crédits
+
+          « The export cost is subtracted from your **Backlink rows** limit. » (verbatim) — le coût
+          exact d'une cible donnée s'obtient via `POST /linkminer/exports/suggest/`.
+      - info:
+          name: Get suggestions for url
+          type: http
+          seq: 3
+          description: Cibles proches, volume de backlinks et coût d'export estimé. Aucun paramètre documenté.
+        http:
+          method: POST
+          url: "{{baseUrl}}/linkminer/exports/suggest/"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get suggestions for url
+
+          `POST /linkminer/exports/suggest/`
+
+          Titre exact de la doc source, coquille comprise : « Get suggestions for url (suggestion is -
+          similar url, count of backlinks for this url, expected cost for **simialr** url) ».
+
+          « a list of related targets (root domain, subdomain, exact URL, and protocol variants)
+          together with the number of backlinks indexed for each target and the estimated export
+          cost. » (verbatim)
+
+          À appeler **avant** `POST /linkminer/exports`, qui « requires a matching suggestion ».
+
+          ## Paramètres
+
+          | Emplacement | Documenté |
+          | ----------- | --------- |
+          | path        | aucun     |
+          | query       | **aucun** |
+          | corps       | **aucun** |
+
+          ## Trou de documentation : l'URL cible n'a nulle part où aller
+
+          Même constat que sur `POST /linkminer/exports`, et plus flagrant encore puisque l'endpoint
+          s'appelle littéralement « suggestions **for url** » : aucune section body, aucun schéma,
+          aucun paramètre de query — pas même `url` — et un cURL nu :
+
+          ```bash
+          curl -X POST "https://api.mangools.com/v3/linkminer/exports/suggest/"
+          ```
+
+          Confirmé par extraction stricte ciblée. Cette requête reproduit le cURL officiel et
+          **n'envoie aucun corps**. Le corps ci-dessous est une **hypothèse non confirmée**, par
+          analogie avec `/linkminer/links` et `/linkminer/url-metrics` — à valider contre l'API avant
+          usage, avec le header `Content-Type: application/json` :
+
+          ```json
+          { "url": "mangools.com" }
+          ```
+
+          ## Réponse : 204 vide, incompatible avec la description
+
+          Statut affiché : **204**, corps **vide**. C'est contradictoire avec la description, qui
+          promet une liste de cibles avec leur nombre de backlinks et leur coût : un 204 ne transporte
+          par définition aucun corps, donc aucune suggestion. L'un des deux est faux, la doc ne permet
+          pas de dire lequel.
+
+          **L'assertion de cette requête porte sur `204`**, le statut effectivement affiché sur la
+          page. Si l'API renvoie en réalité un 200 avec la liste de suggestions — l'hypothèse la plus
+          probable au vu de la description —, bascule l'assertion sur `"200"`.
+
+          ## Chemin avec slash final
+
+          Le path est publié **avec** un slash final (`/exports/suggest/`) sur sa propre page, mais
+          **sans** dans le prérequis de `POST /linkminer/exports` (`/exports/suggest`). La collection
+          retient la forme de la page de l'endpoint, qui est aussi celle de son cURL.
+
+          ## Crédits
+
+          Non documenté. La suggestion sert précisément à connaître le coût *avant* de le payer sur
+          le quota *Backlink rows* à la création de l'export.
+    docs: |-
+      Flux nominal en trois temps, tel que la doc le décrit :
+
+      1. `POST /linkminer/exports/suggest/` — cibles proches de ton URL (domaine racine,
+         sous-domaine, URL exacte, variantes de protocole), volume de backlinks indexés et coût
+         estimé pour chacune ;
+      2. `POST /linkminer/exports` — crée la tâche d'export, qui « requires a matching
+         suggestion » issue de l'étape 1 ;
+      3. `GET /linkminer/exports` — poll jusqu'à obtenir le `downloadURL` du CSV.
+
+      ## Trou de documentation majeur
+
+      **Aucun des deux POST ne publie de paramètre.** Ni query, ni corps, ni schéma : leurs
+      exemples cURL sont `curl -X POST "<url>"` tout court, sans `-d`. Or les deux ont besoin
+      d'une URL cible pour avoir un sens. Vérifié par deux extractions strictes ciblées sur ce
+      point précis — c'est un manque de la doc Mangools, pas de la collection.
+
+      Conséquence assumée ici : **les deux requêtes POST n'envoient aucun corps**, exactement
+      comme le cURL officiel. Un corps plausible est proposé en commentaire dans leur bloc `docs`,
+      explicitement étiqueté comme non confirmé. Ne le mets en `body` qu'après l'avoir validé
+      contre l'API réelle.
+
+      Les exports de plus de 60 jours sont archivés et ne sont plus téléchargeables.
+  - info:
+      name: Account
+      type: folder
+      seq: 4
+      description: Historique des recherches de backlinks du compte.
+    items:
+      - info:
+          name: Get latest used requests
+          type: http
+          seq: 1
+          description: Historique des recherches de backlinks récentes. Path erroné dans l'index Mangools.
+        http:
+          method: GET
+          url: "{{baseUrl}}/linkminer/requests?limit=25"
+          params:
+            - name: limit
+              value: "25"
+              type: query
+              description: Nombre de résultats, maximum 25. Obligatoire, aucun défaut documenté.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get latest used requests
+
+          `GET /linkminer/requests`
+
+          « Get the history of your recent backlink lookups performed through `/linkminer/links`. Each
+          entry includes the target URL, source type (all / new / lost) and the `links_per_domain`
+          parameter that was used — useful for rebuilding a "recent searches" panel in a client. »
+          (verbatim)
+
+          ## Paramètres
+
+          | Nom     | Emplacement | Type    | Requis | Défaut | Description                          |
+          | ------- | ----------- | ------- | ------ | ------ | ------------------------------------ |
+          | `limit` | query       | integer | oui    | —      | « Limit number of result, max 25 »   |
+
+          Documenté comme obligatoire et sans valeur par défaut ; le paramètre est donc actif, à sa
+          valeur maximale.
+
+          ## Path erroné dans la table d'index
+
+          La table d'index de la doc Mangools attribue à cet endpoint le path
+          **`/siteprofiler/requests`**. C'est faux :
+
+          | Source | Path |
+          | ------ | ---- |
+          | Table d'index | `/siteprofiler/requests` |
+          | Lien de la table | `/linkminer/get-requests/` |
+          | Page de détail + exemple cURL | **`/linkminer/requests`** |
+
+          La page de détail et son cURL font foi, et c'est ce que cette collection utilise. Erreur du
+          même type que celles déjà relevées sur KWFinder et SERPChecker — la table d'index de
+          Mangools recopie les mêmes lignes d'un produit à l'autre.
+
+          ## Réserve sur l'exemple de réponse
+
+          Le corps publié est, une fois de plus, celui de `/linkminer/links` :
+          `{ url_type, available_links, links[] }` avec un backlink complet. Ça ne correspond pas à un
+          historique de requêtes, pour lequel on attendrait les champs annoncés par la description
+          (`url`, type de source, `links_per_domain`, date). Écart constaté de façon répétée et
+          cohérente sur six endpoints LinkMiner — copier-coller de la doc source, rapporté sans
+          correction. Fie-toi à la description, pas à l'exemple.
+
+          ## Crédits
+
+          Non documenté. Par analogie avec les endpoints d'historique des autres produits Mangools,
+          la lecture de l'historique ne devrait rien décompter — **non confirmé** par cette page.
+    docs: |-
+      Un seul endpoint, et un path que la table d'index de Mangools donne faux : elle affiche
+      `/siteprofiler/requests` pour « Get latest used requests », alors que la page de détail et
+      son exemple cURL confirment `/linkminer/requests`. C'est cette dernière forme qui est
+      utilisée ici. Erreur strictement identique à celles déjà relevées sur KWFinder et
+      SERPChecker.
+docs: |-
+  # Mangools LinkMiner API
+
+  Collection couvrant les 10 endpoints documentés sur <https://apidocs.mangools.com/linkminer/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## Endpoints
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `GET /linkminer/links` | Backlinks d'une URL / domaine / path, 500 par page |
+  | `GET /linkminer/url-metrics` | CF/TF Majestic, domaines référents, nombre de backlinks |
+  | `PATCH /linkminer/favorite-links/{link_id}` | Marque / démarque un backlink comme favori |
+  | `GET /linkminer/favorites` | Toutes les listes de favoris du compte |
+  | `GET /linkminer/favorites/{link_id}` | Une liste de favoris et ses backlinks complets |
+  | `DELETE /linkminer/favorites/{list_id}` | Supprime une liste de favoris |
+  | `GET /linkminer/requests` | Historique des recherches de backlinks récentes |
+  | `GET /linkminer/exports` | Liste des exports CSV, triés par `created_at` |
+  | `POST /linkminer/exports` | Crée une tâche d'export CSV (asynchrone) |
+  | `POST /linkminer/exports/suggest/` | Cibles proches, volume de backlinks et coût estimé |
+
+  ## Écarts relevés dans la documentation Mangools
+
+  Cette collection **documente** les défauts de la doc source plutôt que de les corriger en
+  silence. Chaque cas est repris dans le bloc `docs` de la requête concernée.
+
+  | Écart | Où | Ce que fait la collection |
+  | ----- | -- | ------------------------- |
+  | Table d'index : `/siteprofiler/requests` pour « Get latest used requests » | `account/get-requests.yml` | Utilise `/linkminer/requests`, confirmé par la page de détail et son cURL |
+  | Même exemple de réponse « backlink » copié-collé sur ~6 endpoints | `links/`, `favorites/`, `account/` | Signalé endpoint par endpoint, exemple non réécrit |
+  | `DELETE /favorites/{list_id}` : le texte dit 204, l'exemple montre 200 + corps | `favorites/delete-favorite-list.yml` | Assertion sur **200** (l'exemple), contradiction documentée |
+  | `url` typé `integer` sur `/url-metrics` | `links/get-url-metrics.yml` | Valeur d'exemple = chaîne, type douteux signalé |
+  | `link_id` typé `integer` alors que les `_id` réels sont des chaînes hex | `favorites/` | Valeurs d'exemple = chaînes, type douteux signalé |
+  | Nommage `link_id` (GET) vs `list_id` (DELETE) pour la même ressource | `favorites/` | Noms reproduits tels quels, incohérence documentée |
+  | Aucun schéma de corps pour `POST /exports` et `POST /exports/suggest/` | `exports/` | **Aucun corps envoyé** ; hypothèse donnée en `docs`, explicitement non confirmée |
+
+  ## Crédits
+
+  Deux pages seulement documentent un décompte, sur le quota **Backlink rows** :
+
+  - `GET /linkminer/links` — « It is reduced for each returned link. »
+  - `GET /linkminer/url-metrics` — requêtes identiques resservies depuis le cache pendant 24 h.
+  - `POST /linkminer/exports` — « The export cost is subtracted from your Backlink rows limit. »
+
+  Les autres pages ne mentionnent aucun quota. Vérifie ta consommation avec
+  `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Aucune page LinkMiner ne documente de code d'erreur spécifique ; seul le format générique
+  du corps d'erreur est connu :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

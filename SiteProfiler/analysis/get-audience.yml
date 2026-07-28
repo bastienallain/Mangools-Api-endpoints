@@ -1,0 +1,49 @@
+info:
+  name: Get audience
+  type: http
+  seq: 1
+  description: Métriques d'audience d'une URL. Nécessite un overview récent.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/audience?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get audience
+
+  `GET /siteprofiler/audience`
+
+  Métriques d'audience pour l'URL cible.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description                  |
+  | ----- | ------ | ------ | ---------------------------- |
+  | `url` | string | oui    | URL / domaine / sous-domaine |
+
+  ## Prérequis
+
+  Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+  overview récent, l'endpoint répond `429 Not in history`.
+
+  ## Réserve sur la documentation
+
+  L'exemple de réponse 200 publié par Mangools sur cette page est **strictement identique** à
+  celui de `overview` — mêmes champs `moz`, `majestic`, `rankDist`, `topRank`. Ça ressemble à
+  un copier-coller de leur côté plutôt qu'à un vrai payload « audience ». La forme réelle de
+  la réponse n'est donc pas fiable tant qu'on ne l'a pas observée en appelant l'API.

@@ -1,0 +1,83 @@
+info:
+  name: Create new exports task
+  type: http
+  seq: 2
+  description: Crée une tâche d'export CSV asynchrone. Aucun paramètre documenté — voir docs.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/linkminer/exports"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create new exports task
+
+  `POST /linkminer/exports`
+
+  « Create a new full-backlink CSV export job for a target URL, domain or subdomain. The
+  export is generated asynchronously — poll `/linkminer/exports` to track state and to obtain
+  the `downloadURL` once the job completes. » (verbatim)
+
+  ## Paramètres
+
+  | Emplacement | Documenté |
+  | ----------- | --------- |
+  | path        | aucun     |
+  | query       | **aucun** |
+  | corps       | **aucun** |
+
+  ## Trou de documentation : comment désigner la cible ?
+
+  La page ne publie **aucune** section « Request Body », aucun schéma JSON, aucun paramètre de
+  query, et son exemple cURL est nu :
+
+  ```bash
+  curl -X POST "https://api.mangools.com/v3/linkminer/exports"
+  ```
+
+  Deux extractions strictes ciblées spécifiquement sur ce point l'ont confirmé. Or la
+  description dit explicitement que l'export porte sur « a target URL, domain or subdomain » :
+  il existe forcément un moyen de la spécifier. **Il n'est pas documenté.**
+
+  Cette requête est donc fidèle au cURL officiel : **elle n'envoie aucun corps**. Le corps
+  ci-dessous est une **hypothèse non confirmée**, construite par analogie avec les autres
+  endpoints LinkMiner (`url`) et avec le prérequis de suggestion — ne l'utilise qu'après
+  l'avoir validé contre l'API réelle, et ajoute alors le header `Content-Type:
+  application/json` :
+
+  ```json
+  { "url": "mangools.com" }
+  ```
+
+  Rien dans la doc ne confirme le nom de ce champ, ni comment rattacher l'appel à la
+  suggestion exigée en prérequis (identifiant de suggestion ? type de cible ? les deux ?).
+
+  ## Prérequis
+
+  « Call `POST /linkminer/exports/suggest` first for the same URL to determine the available
+  target types and the estimated cost; the export request requires a matching suggestion. »
+  (verbatim) — l'appel échoue donc sans suggestion préalable correspondante, alors même que le
+  moyen de référencer cette suggestion n'est pas documenté.
+
+  À noter : le prérequis écrit le path **sans** slash final (`/linkminer/exports/suggest`)
+  alors que la page de l'endpoint le publie **avec** (`/linkminer/exports/suggest/`).
+
+  ## Réponse
+
+  Statut affiché : **204**, corps vide. C'est cohérent avec une création asynchrone — l'état
+  et le `downloadURL` se récupèrent ensuite via `GET /linkminer/exports`. L'assertion suit ce
+  204. Aucun identifiant de tâche n'est renvoyé.
+
+  ## Crédits
+
+  « The export cost is subtracted from your **Backlink rows** limit. » (verbatim) — le coût
+  exact d'une cible donnée s'obtient via `POST /linkminer/exports/suggest/`.

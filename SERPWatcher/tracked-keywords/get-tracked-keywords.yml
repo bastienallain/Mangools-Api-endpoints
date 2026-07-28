@@ -1,0 +1,90 @@
+info:
+  name: Get all tracked keywords
+  type: http
+  seq: 1
+  description: Liste complète des mots-clés suivis d'un tracking, enrichie des volumes de recherche.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: fields
+      value: "tracking_id,keyword_id,kw,location_id,platform_id,rank,sv,active,history"
+      type: query
+      description: >-
+        Filtre d'attributs des objets retournés, en liste séparée par des virgules.
+        Optionnel, aucun défaut documenté. Valeurs autorisées documentées — tracking_id,
+        keyword_id, kw, location_id, platform_id, rank, sv, active, history.
+      disabled: true
+    - name: is_with_deleted
+      value: "true"
+      type: query
+      description: >-
+        « Set if return also deleted trackings ». Optionnel, aucun défaut documenté. Type
+        documenté string, pas boolean.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all tracked keywords
+
+  `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords`
+
+  Retourne la **liste complète des mots-clés suivis** d'un tracking. Chaque mot-clé est
+  enrichi de son volume de recherche et de son historique de volume mensuel.
+
+  Le champ `keyword_id` de la réponse alimente la variable `{{trackedKeywordId}}` utilisée par
+  `Get tracked keywords in tracking list`.
+
+  ## Paramètres
+
+  | Nom               | Emplacement | Type   | Requis | Défaut        | Description                        |
+  | ----------------- | ----------- | ------ | ------ | ------------- | ---------------------------------- |
+  | `tracking_id`     | path        | string | oui    | —             | ID du tracking                     |
+  | `fields`          | query       | string | non    | non documenté | Filtre d'attributs, séparés par des virgules |
+  | `is_with_deleted` | query       | string | non    | non documenté | Inclut aussi les entrées supprimées |
+
+  ### Valeurs autorisées de `fields`
+
+  `tracking_id` · `keyword_id` · `kw` · `location_id` · `platform_id` · `rank` · `sv` ·
+  `active` · `history`
+
+  C'est **la seule énumération de valeurs autorisées publiée sur l'ensemble des 28 endpoints**
+  SERPWatcher. Le comportement par défaut, quand `fields` est omis, n'est en revanche pas
+  documenté.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "keyword_id": "string",
+    "tracking_id": "string",
+    "user_id": "string",
+    "kw": "string",
+    "location_id": "string",
+    "platform_id": "string"
+  }
+  ```
+
+  > Le schéma publié est un **objet unique** alors que l'endpoint retourne une liste — même
+  > artefact de génération Swagger que sur `Get all trackings`. Il ne contient pas non plus
+  > les champs de volume de recherche pourtant annoncés par la description, ni `rank`,
+  > `sv`, `active` ou `history` que `fields` permet de sélectionner. Le schéma publié est donc
+  > **incomplet** ; s'appuyer sur un appel réel.
+
+  > La description de `is_with_deleted` parle de « deleted trackings » alors que le paramètre
+  > porte ici sur les mots-clés — copier-coller de la doc de `Get all trackings`, à toute
+  > vraisemblance.

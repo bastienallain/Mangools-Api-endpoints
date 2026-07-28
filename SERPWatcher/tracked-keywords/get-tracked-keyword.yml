@@ -1,0 +1,98 @@
+info:
+  name: Get tracked keywords in tracking list
+  type: http
+  seq: 2
+  description: Détail de position complet d'un seul mot-clé suivi.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords/:tracked_keyword_id"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: tracked_keyword_id
+      value: "{{trackedKeywordId}}"
+      type: path
+      description: >-
+        ID du mot-clé suivi. Obligatoire. Récupérable dans le champ keyword_id de
+        « Get all tracked keywords ».
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: share_token
+      value: ""
+      type: query
+      description: >-
+        Accès en lecture seule via lien de partage. Optionnel. La doc n'indique pas comment
+        obtenir un share_token.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get tracked keywords in tracking list
+
+  `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords/{tracked_keyword_id}`
+
+  Retourne le **détail de position complet d'un seul mot-clé suivi**. D'après la description :
+  URLs classées (organique, Map Pack, Featured Snippet) avec position et métriques visuelles
+  par jour, séries de positions journalières, volume de recherche courant et précédent, lien de
+  preview de la SERP, tags assignés et horodatages.
+
+  > Le nom de cet endpoint dans la documentation Mangools est trompeur : il parle de
+  > *keywords* au pluriel et de *list* alors qu'il renvoie **un seul** mot-clé. Le nom est
+  > conservé tel quel pour rester alignable avec leur documentation.
+
+  ## Paramètres
+
+  | Nom                  | Emplacement | Type   | Requis | Défaut        | Description                    |
+  | -------------------- | ----------- | ------ | ------ | ------------- | ------------------------------ |
+  | `tracking_id`        | path        | string | oui    | —             | ID du tracking                 |
+  | `tracked_keyword_id` | path        | string | oui    | —             | ID du mot-clé suivi            |
+  | `from`               | query       | string | non    | non documenté | Filtre de date de début        |
+  | `to`                 | query       | string | non    | non documenté | Filtre de date de fin          |
+  | `share_token`        | query       | string | non    | non documenté | Accès en lecture seule partagé |
+
+  La documentation ne décrit les deux paramètres de path que par leur nom — aucune précision
+  sur leur format.
+
+  ## ⚠️ Réponse `200` non documentée verbatim
+
+  **Le JSON de réponse réel de cet endpoint n'est pas publié.** Le seul bloc que la
+  documentation affiche est le schéma générique partagé avec `Get all tracked keywords` :
+
+  ```json
+  {
+    "keyword_id": "string",
+    "tracking_id": "string",
+    "user_id": "string",
+    "kw": "string",
+    "location_id": "string",
+    "platform_id": "string"
+  }
+  ```
+
+  Ce bloc est **manifestement incompatible avec la description en prose** : rien des URLs
+  organique / Map Pack / Featured Snippet, des séries journalières, des volumes courant et
+  précédent, du lien de preview SERP ou des tags n'y figure. Il s'agit visiblement d'un
+  schéma générique réutilisé par leur générateur, pas de la vraie réponse.
+
+  **Aucune structure de remplacement n'a été fabriquée ici.** La forme réelle de la réponse
+  reste inconnue tant qu'un appel n'a pas été fait.

@@ -1,0 +1,60 @@
+info:
+  name: Get reparsed SERP results w. all metrics + snapshot
+  type: http
+  seq: 2
+  description: Même chose que Get SERP results, en forçant un reparsing de la SERP.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpchecker/serps/reset?location_id=2840&kw=seo%20specialist"
+  params:
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation, 0 pour « n'importe laquelle ». Obligatoire.
+    - name: kw
+      value: seo specialist
+      type: query
+      description: Mot-clé à analyser. Obligatoire.
+    - name: platform_id
+      value: "2"
+      type: query
+      description: Plateforme — 1 = desktop (défaut), 2 = mobile. Optionnel.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get reparsed SERP results w. all metrics + snapshot
+
+  `GET /serpchecker/serps/reset`
+
+  Force un reparsing de la SERP au lieu de servir la version en cache. Mêmes paramètres et
+  mêmes données que `GET /serpchecker/serps`.
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Défaut | Description                              |
+  | ------------- | ------- | ------ | ------ | ---------------------------------------- |
+  | `location_id` | integer | oui    | —      | ID de localisation, `0` pour n'importe    |
+  | `kw`          | string  | oui    | —      | Mot-clé                                   |
+  | `platform_id` | integer | non    | `1`    | `1` = desktop, `2` = mobile               |
+
+  ## Différence de forme avec `/serpchecker/serps`
+
+  Attention au parsing : la doc Mangools présente la réponse de `serps` comme un **objet**,
+  et celle de `serps/reset` comme un **tableau contenant ce même objet**. Même contenu, mais
+  un niveau d'imbrication en plus ici.
+
+  ## Crédits
+
+  Non documenté. Un reparsing forcé contourne par nature le cache — attends-toi à ce qu'il
+  soit décompté, et contrôle avec `GET /kwfinder/limits`.

@@ -1,0 +1,29 @@
+info:
+  name: Annotations
+  type: folder
+  seq: 4
+  description: Marqueurs datés posés sur la timeline d'un tracking pour expliquer les variations.
+
+docs: |-
+  Une *annotation* est un commentaire épinglé à une date sur la timeline d'un tracking. Elle
+  est rendue sous forme de marqueur sur les graphiques d'historique de positions et sert à
+  expliquer les variations : refonte du site, campagne marketing, mise à jour d'algorithme.
+
+  Le drapeau `nonShareable: true` masque l'annotation des dashboards partagés par lien.
+
+  ## ⚠️ Pas d'endpoint de liste
+
+  La documentation **ne publie aucun endpoint de listing des annotations**. Le seul moyen
+  documenté de les relire est le champ `annotations` de la réponse de
+  `POST /serpwatcher/trackings/{tracking_id}/stats` (dossier `trackings`), qui les renvoie
+  avec leur `date`, leur `content.text` et leur `created_at`.
+
+  C'est aussi de là qu'il faut extraire un identifiant pour alimenter `{{annotationId}}`.
+
+  ## Réserve sur le corps du `PUT`
+
+  La description de `Change annotation text` annonce que le `text`, la `date` et le drapeau
+  `nonShareable` sont tous modifiables, mais **le schéma de corps publié ne liste que
+  `text`**, et l'exemple cURL officiel n'envoie que `text`. Le corps de la requête s'en tient
+  donc à `text` ; les deux autres champs sont documentés dans la table de la requête comme
+  mentionnés en prose seulement.

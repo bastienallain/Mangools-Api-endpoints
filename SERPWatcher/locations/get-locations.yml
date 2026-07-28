@@ -1,0 +1,94 @@
+info:
+  name: Get list of all locations
+  type: http
+  seq: 1
+  description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+
+http:
+  method: GET
+  url: "{{baseUrl}}/mangools/locations?query=New%20York"
+  params:
+    - name: query
+      value: New York
+      type: query
+      description: Nom de la localisation recherchée — pays, région ou ville. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of all locations
+
+  `GET /mangools/locations`
+
+  Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou ville.
+  Retourne jusqu'à **100 localisations actives** correspondantes, triées par type puis par nom.
+  Chacune porte son code pays, son nom canonique et son identifiant.
+
+  Le champ `_id` fournit le `location_id` attendu par `Create tracking` et `Create trackings`.
+
+  Endpoint **partagé** entre KWFinder, SERPChecker, SERPWatcher et AI Search Watcher — d'où le
+  namespace `/mangools/` et non `/serpwatcher/`.
+
+  ## Paramètres
+
+  | Nom     | Emplacement | Type   | Requis | Description                         |
+  | ------- | ----------- | ------ | ------ | ----------------------------------- |
+  | `query` | query       | string | oui    | Nom du lieu (pays / région / ville) |
+
+  ## Réponse `200`
+
+  ```json
+  [
+    {
+      "active": true,
+      "canonical_name": "New York, United States",
+      "code": "us",
+      "country_code": "US",
+      "created_at": 1588773715,
+      "google_domain": "google.us",
+      "label": "New York, United States",
+      "name": "New York",
+      "parent_id": 2840,
+      "status": "Active",
+      "target_type": "State",
+      "tld": "us",
+      "type": 70,
+      "_id": "21167"
+    },
+    {
+      "active": true,
+      "canonical_name": "New York, New York, United States",
+      "code": "us",
+      "country_code": "US",
+      "created_at": 1588773715,
+      "google_domain": "google.us",
+      "label": "New York, New York, United States",
+      "name": "New York",
+      "parent_id": 21167,
+      "status": "Active",
+      "target_type": "City",
+      "tld": "us",
+      "type": 92,
+      "_id": 1023191
+    }
+  ]
+  ```
+
+  `parent_id` permet de reconstituer la hiérarchie : la ville de New York a pour parent l'État
+  de New York (`21167`), lui-même enfant des États-Unis (`2840`).
+
+  > Le champ `_id` est retourné tantôt comme **chaîne** (`"21167"`), tantôt comme **entier**
+  > (`1023191`) dans l'exemple officiel de Mangools, au sein d'une même réponse. Prévois les
+  > deux côté client.
+
+  Les identifiants suivent la nomenclature
+  [geotargeting Google Ads](https://developers.google.com/google-ads/api/data/geotargets),
+  à laquelle la documentation renvoie pour la référence complète.

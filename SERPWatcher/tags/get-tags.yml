@@ -1,0 +1,60 @@
+info:
+  name: Get all tags
+  type: http
+  seq: 1
+  description: Tous les tags du compte, toutes trackings confondues, le plus récent d'abord.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/tags"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all tags
+
+  `GET /serpwatcher/tags`
+
+  Retourne **tous les tags de mots-clés du compte, toutes trackings confondues**, triés par
+  date de création décroissante.
+
+  Les tags sont des étiquettes colorées servant à organiser les mots-clés suivis et à filtrer
+  les statistiques de positionnement.
+
+  Pour ne lister que les tags d'un tracking précis, utilise `Get all tags for tracking`
+  (`GET /serpwatcher/trackings/{tracking_id}/tags`).
+
+  ## Paramètres
+
+  Aucun — ni path, ni query, ni corps.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "name": "string",
+    "color": "string",
+    "created_at": "string"
+  }
+  ```
+
+  Chaque tag reste rattaché à un `tracking_id` : c'est bien une vue transversale sur des tags
+  qui, individuellement, appartiennent à un tracking.
+
+  > Comme ailleurs dans cette API, le schéma publié est un **objet unique** pour un endpoint de
+  > liste, et **ne contient aucun champ d'identifiant** — alors qu'un `tag_id` est justement
+  > requis par le `DELETE` et le `PUT` du dossier. Le nom du champ portant l'id d'un tag n'est
+  > pas documenté.
+
+  > Le format attendu de `color` (nom, code hexadécimal, index de palette) n'est pas publié
+  > non plus.

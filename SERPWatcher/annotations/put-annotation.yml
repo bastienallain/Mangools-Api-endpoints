@@ -1,0 +1,75 @@
+info:
+  name: Change annotation text
+  type: http
+  seq: 2
+  description: Modifie le texte d'une annotation existante. Réponse 204.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations/:annotation_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: annotation_id
+      value: "{{annotationId}}"
+      type: path
+      description: ID de l'annotation à modifier. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "text": "Refonte du site — mise en ligne effective le 15 janvier"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Change annotation text
+
+  `PUT /serpwatcher/trackings/{tracking_id}/annotations/{annotation_id}`
+
+  Met à jour une annotation existante sur un tracking. Retourne **204 No Content**, corps
+  vide.
+
+  ## Paramètres
+
+  | Nom             | Emplacement | Type   | Requis | Description   |
+  | --------------- | ----------- | ------ | ------ | ------------- |
+  | `tracking_id`   | path        | string | oui    | Tracking ID   |
+  | `annotation_id` | path        | string | oui    | Annotation ID |
+
+  ## Corps
+
+  | Champ          | Type    | Requis        | Statut documentaire                                  |
+  | -------------- | ------- | ------------- | ---------------------------------------------------- |
+  | `text`         | string  | non documenté | **Publié dans le schéma** et présent dans l'exemple cURL |
+  | `date`         | string  | non documenté | Mentionné **en prose seulement** — format `YYYY-MM-DD` |
+  | `nonShareable` | boolean | non documenté | Mentionné **en prose seulement**                     |
+
+  ## ⚠️ Contradiction dans la documentation
+
+  La description de l'endpoint annonce que le `text`, la `date` et le drapeau `nonShareable`
+  sont tous modifiables, mais **le schéma de corps publié ne liste que `text`**, et l'exemple
+  cURL officiel n'envoie que `text`. Le nom même de l'endpoint chez Mangools — « Change
+  annotation text » — va dans le sens du schéma, pas de la description.
+
+  Le corps de cette requête s'en tient donc à `text`, le seul champ formellement documenté.
+  `date` et `nonShareable` sont vraisemblablement acceptés (leurs noms sont connus grâce au
+  schéma de la création), mais ce n'est pas confirmé sur cette page.
+
+  Aucun des trois champs n'est marqué requis, et la documentation ne dit pas si au moins un
+  champ modifié est exigé — contrairement au `PUT` sur les trackings, qui le précise
+  explicitement.

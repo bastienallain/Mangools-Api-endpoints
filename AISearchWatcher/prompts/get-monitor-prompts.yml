@@ -1,0 +1,48 @@
+info:
+  name: Get prompts of a monitor
+  type: http
+  seq: 2
+  description: Prompts attachés à un monitor, avec leur id et leur texte.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/monitor/:id/prompts"
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get prompts of a monitor
+
+  `GET /aiwatcher/monitor/{id}/prompts`
+
+  Liste des prompts de suivi attachés à un monitor. Chaque entrée porte son `_id`, son `text`
+  et son `monitor_id` — de quoi alimenter un panneau d'édition des prompts côté client.
+
+  Reporte un `_id` dans la variable d'environnement `{{promptId}}` pour la requête
+  « Get prompt detail ».
+
+  ## Paramètres
+
+  | Nom  | Emplacement | Type   | Requis | Description   |
+  | ---- | ----------- | ------ | ------ | ------------- |
+  | `id` | path        | string | oui    | ID du monitor |
+
+  ## Réserve sur la documentation
+
+  La description parle d'une **liste** de prompts, mais l'exemple de réponse publié est un
+  **objet unique** (`{_id, text, monitor_id}`), pas un tableau. C'est vraisemblablement un
+  artefact de génération Swagger montrant le schéma d'un élément ; attends-toi plutôt à un
+  tableau, mais prévois les deux côté client.

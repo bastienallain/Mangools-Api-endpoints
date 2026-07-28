@@ -1,0 +1,95 @@
+info:
+  name: Creates new annotation
+  type: http
+  seq: 1
+  description: Crée une annotation datée sur la timeline d'un tracking.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking sur lequel l'annotation sera créée. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "date": "2026-01-15",
+        "text": "Refonte du site — migration vers la nouvelle arborescence"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Creates new annotation
+
+  `POST /serpwatcher/trackings/{tracking_id}/annotations`
+
+  Crée une annotation utilisateur épinglée à une date précise sur la timeline du tracking. Les
+  annotations sont rendues sous forme de marqueurs sur les graphiques d'historique de
+  positions et servent à expliquer les variations : mise en ligne d'un site, campagne
+  marketing, mise à jour d'algorithme.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description                                    |
+  | ------------- | ----------- | ------ | ------ | ---------------------------------------------- |
+  | `tracking_id` | path        | string | oui    | ID du tracking recevant l'annotation           |
+
+  ## Corps
+
+  | Champ           | Type    | Requis | Contrainte                                        |
+  | --------------- | ------- | ------ | ------------------------------------------------- |
+  | `date`          | string  | oui    | Format **`YYYY-MM-DD`**                           |
+  | `text`          | string  | oui    | Texte de l'annotation                             |
+  | `nonShareable`  | boolean | non    | À `true`, masque l'annotation des dashboards partagés |
+
+  `nonShareable` est absent du corps de cette requête : il est optionnel et absent de l'exemple
+  cURL officiel. `nonShareable` est aussi le **seul champ en camelCase** des corps de requête
+  de cette collection.
+
+  Aucune contrainte de longueur n'est publiée pour `text`, et rien n'indique si plusieurs
+  annotations peuvent partager la même date.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "date": "string",
+    "content": {
+      "text": "string",
+      "keywords_count": 0,
+      "avg": 0,
+      "platformId": 0
+    },
+    "tracking_id": "string",
+    "user_id": "string",
+    "created_at": "string",
+    "type": 0
+  }
+  ```
+
+  Le texte soumis se retrouve sous `content.text`, aux côtés de champs calculés
+  (`keywords_count`, `avg`, `platformId`) que la documentation **n'explique pas**. Le champ
+  `type` racine n'est pas documenté non plus — probablement un discriminant entre annotations
+  utilisateur et annotations générées par le système.
+
+  ## ⚠️ Aucun endpoint de liste
+
+  Il n'existe **aucun endpoint documenté de listing des annotations**. Le schéma ci-dessus ne
+  contient d'ailleurs pas de champ d'identifiant : le nom du champ à reporter dans
+  `{{annotationId}}` n'est pas publié. Le seul moyen documenté de relire les annotations est
+  le champ `annotations` de la réponse de `POST /serpwatcher/trackings/{tracking_id}/stats`.

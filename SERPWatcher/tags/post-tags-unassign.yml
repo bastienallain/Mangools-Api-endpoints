@@ -1,0 +1,84 @@
+info:
+  name: Unassign tag from tracking
+  type: http
+  seq: 7
+  description: Détache un ou plusieurs tags de mots-clés suivis. Réponse 200 avec corps vide {}.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/unassign"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "keyword_ids": [
+          "{{trackedKeywordId}}"
+        ],
+        "tag_ids": [
+          "{{tagId}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Unassign tag from tracking
+
+  `POST /serpwatcher/trackings/{tracking_id}/tags/unassign`
+
+  Détache **un ou plusieurs tags de un ou plusieurs mots-clés suivis** en un seul appel.
+
+  Les tags qui ne sont pas assignés au moment de l'appel sont **ignorés silencieusement** :
+  l'opération est idempotente et ne renvoie pas d'erreur pour une assignation absente.
+
+  L'opération ne supprime **pas** le tag lui-même — pour cela, voir la requête destructrice
+  `Deletes tag from tracking`.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+
+  Aucun paramètre de query.
+
+  ## Corps
+
+  | Champ         | Type            | Requis | Description                 |
+  | ------------- | --------------- | ------ | --------------------------- |
+  | `keyword_ids` | array\<string\> | oui    | IDs de **mots-clés suivis** |
+  | `tag_ids`     | array\<string\> | oui    | IDs de tags à détacher      |
+
+  Corps strictement identique à celui de `Assign tracking with tag`.
+
+  ## ⚠️ Réponse `200`, contre `204` pour son jumeau
+
+  Cet endpoint est documenté avec un **`200`** et le corps :
+
+  ```json
+  {}
+  ```
+
+  …alors que son jumeau symétrique `Assign tracking with tag` est documenté avec un **`204`**
+  sans corps. Un corps `{}` renvoyé en `200` est par ailleurs sémantiquement équivalent à un
+  `204` : la divergence est vraisemblablement accidentelle côté implémentation ou côté
+  documentation.
+
+  L'assertion de cette requête reprend **le code documenté ici**, soit `200`. Si elle échoue
+  avec un `204`, c'est la documentation Mangools qui est en cause, pas la collection.

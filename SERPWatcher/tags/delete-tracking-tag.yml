@@ -1,0 +1,86 @@
+info:
+  name: Deletes tag from tracking
+  type: http
+  seq: 5
+  description: >-
+    ⚠️ Destructif — supprime un tag et le retire de tous les mots-clés qui le portent.
+    Ici tag_id est un QUERY param. Réponse 200.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags?tag_id={{tagId}}"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: tag_id
+      value: "{{tagId}}"
+      type: query
+      description: >-
+        ID du tag à supprimer. Obligatoire. Attention — c'est bien un paramètre de QUERY sur
+        cet endpoint, alors que le PUT du même dossier le prend en paramètre de path.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # ⚠️ Deletes tag from tracking
+
+  `DELETE /serpwatcher/trackings/{tracking_id}/tags?tag_id={tag_id}`
+
+  **Requête destructrice.** Supprime un tag d'un tracking. Une fois supprimé, le tag est
+  **également retiré de tous les mots-clés suivis qui le référencent** — l'effet dépasse donc
+  le seul objet Tag.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Défaut        | Description             |
+  | ------------- | ----------- | ------ | ------ | ------------- | ----------------------- |
+  | `tracking_id` | path        | string | oui    | —             | Tracking ID             |
+  | `tag_id`      | **query**   | string | oui    | non documenté | ID du tag à supprimer   |
+
+  Aucun corps de requête.
+
+  ## ⚠️ `tag_id` en query ici, en path sur le PUT
+
+  | Requête | Path documenté | Emplacement de `tag_id` |
+  | ------- | -------------- | ----------------------- |
+  | `Deletes tag from tracking` (celle-ci) | `DELETE …/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+  | `Updates tag` | `PUT …/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+
+  Ce n'est **pas** une divergence entre la table d'index et la page de détail : l'index affiche
+  bien `/serpwatcher/trackings/{tracking_id}/tags` sans `{tag_id}` pour ce DELETE, et l'exemple
+  cURL officiel confirme `?tag_id=string`. C'est une **incohérence de design de l'API**, pas
+  une erreur de documentation.
+
+  Conséquence pratique : sans `tag_id`, la requête vise le même path que
+  `Get all tags for tracking` avec un verbe destructeur et une cible indéterminée. Le
+  paramètre est donc actif dans cette requête, jamais désactivé.
+
+  ## Réponse
+
+  **`200`** avec le corps de l'objet Tag supprimé — et non `204`, contrairement aux
+  suppressions de tracking, de rapport et d'annotation :
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "name": "string",
+    "color": "string",
+    "created_at": "string"
+  }
+  ```
+
+  ## Réserve
+
+  **Aucun soft-delete ni endpoint de restauration n'est mentionné** pour les tags. À traiter
+  comme définitive — d'autant que l'opération se propage à tous les mots-clés taggés.

@@ -1,0 +1,79 @@
+info:
+  name: Mangools LinkMiner API
+  summary: Analyse de backlinks — profil de liens, métriques d'URL, favoris et exports CSV.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools LinkMiner API
+
+  Collection couvrant les 10 endpoints documentés sur <https://apidocs.mangools.com/linkminer/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## Endpoints
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `GET /linkminer/links` | Backlinks d'une URL / domaine / path, 500 par page |
+  | `GET /linkminer/url-metrics` | CF/TF Majestic, domaines référents, nombre de backlinks |
+  | `PATCH /linkminer/favorite-links/{link_id}` | Marque / démarque un backlink comme favori |
+  | `GET /linkminer/favorites` | Toutes les listes de favoris du compte |
+  | `GET /linkminer/favorites/{link_id}` | Une liste de favoris et ses backlinks complets |
+  | `DELETE /linkminer/favorites/{list_id}` | Supprime une liste de favoris |
+  | `GET /linkminer/requests` | Historique des recherches de backlinks récentes |
+  | `GET /linkminer/exports` | Liste des exports CSV, triés par `created_at` |
+  | `POST /linkminer/exports` | Crée une tâche d'export CSV (asynchrone) |
+  | `POST /linkminer/exports/suggest/` | Cibles proches, volume de backlinks et coût estimé |
+
+  ## Écarts relevés dans la documentation Mangools
+
+  Cette collection **documente** les défauts de la doc source plutôt que de les corriger en
+  silence. Chaque cas est repris dans le bloc `docs` de la requête concernée.
+
+  | Écart | Où | Ce que fait la collection |
+  | ----- | -- | ------------------------- |
+  | Table d'index : `/siteprofiler/requests` pour « Get latest used requests » | `account/get-requests.yml` | Utilise `/linkminer/requests`, confirmé par la page de détail et son cURL |
+  | Même exemple de réponse « backlink » copié-collé sur ~6 endpoints | `links/`, `favorites/`, `account/` | Signalé endpoint par endpoint, exemple non réécrit |
+  | `DELETE /favorites/{list_id}` : le texte dit 204, l'exemple montre 200 + corps | `favorites/delete-favorite-list.yml` | Assertion sur **200** (l'exemple), contradiction documentée |
+  | `url` typé `integer` sur `/url-metrics` | `links/get-url-metrics.yml` | Valeur d'exemple = chaîne, type douteux signalé |
+  | `link_id` typé `integer` alors que les `_id` réels sont des chaînes hex | `favorites/` | Valeurs d'exemple = chaînes, type douteux signalé |
+  | Nommage `link_id` (GET) vs `list_id` (DELETE) pour la même ressource | `favorites/` | Noms reproduits tels quels, incohérence documentée |
+  | Aucun schéma de corps pour `POST /exports` et `POST /exports/suggest/` | `exports/` | **Aucun corps envoyé** ; hypothèse donnée en `docs`, explicitement non confirmée |
+
+  ## Crédits
+
+  Deux pages seulement documentent un décompte, sur le quota **Backlink rows** :
+
+  - `GET /linkminer/links` — « It is reduced for each returned link. »
+  - `GET /linkminer/url-metrics` — requêtes identiques resservies depuis le cache pendant 24 h.
+  - `POST /linkminer/exports` — « The export cost is subtracted from your Backlink rows limit. »
+
+  Les autres pages ne mentionnent aucun quota. Vérifie ta consommation avec
+  `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Aucune page LinkMiner ne documente de code d'erreur spécifique ; seul le format générique
+  du corps d'erreur est connu :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

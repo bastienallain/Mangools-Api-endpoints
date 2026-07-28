@@ -1,0 +1,78 @@
+info:
+  name: Update report
+  type: http
+  seq: 3
+  description: Met à jour un rapport email existant — nom, type, destinataires, déclencheurs. Réponse 204.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports/:report_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: report_id
+      value: "{{reportId}}"
+      type: path
+      description: ID du rapport à modifier. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "emails": [
+          "seo@example.com"
+        ],
+        "name": "Rapport hebdomadaire",
+        "type": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Update report
+
+  `PUT /serpwatcher/trackings/{tracking_id}/reports/{report_id}`
+
+  Met à jour la configuration d'un rapport email planifié existant : son nom, son type, sa
+  liste de destinataires ou ses déclencheurs. Retourne **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+  | `report_id`   | path        | string | oui    | Report ID   |
+
+  ## Corps
+
+  | Champ    | Type            | Requis        | Description             |
+  | -------- | --------------- | ------------- | ----------------------- |
+  | `emails` | array\<string\> | non documenté | Destinataires           |
+  | `name`   | string          | non documenté | Nom lisible du rapport  |
+  | `type`   | number          | non documenté | Type de rapport         |
+
+  > **La page de mise à jour ne redétaille pas les contraintes.** Elle publie le même schéma
+  > de corps que la création (`emails`, `name`, `type`) mais sans colonne « required », et
+  > sans dire si l'envoi partiel est accepté. Reporte-toi à `Create new report` pour la
+  > sémantique des champs.
+
+  > Le champ `triggers`, documenté comme optionnel à la création, **n'apparaît pas dans le
+  > schéma de corps de cette page** alors que la description annonce explicitement que les
+  > déclencheurs sont modifiables. Contradiction interne à la documentation : il est
+  > probablement accepté, mais il n'est pas inclus dans le corps de cette requête faute de
+  > schéma et de valeurs.
+
+  > Les valeurs numériques de `type` ne sont pas plus documentées ici qu'à la création. `0`
+  > est le placeholder de l'exemple officiel.

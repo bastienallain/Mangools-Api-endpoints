@@ -1,0 +1,81 @@
+info:
+  name: Assign tracking with tag
+  type: http
+  seq: 6
+  description: Attache un ou plusieurs tags à un ou plusieurs mots-clés suivis. Réponse 204.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/assign"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "keyword_ids": [
+          "{{trackedKeywordId}}"
+        ],
+        "tag_ids": [
+          "{{tagId}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Assign tracking with tag
+
+  `POST /serpwatcher/trackings/{tracking_id}/tags/assign`
+
+  Attache **un ou plusieurs tags à un ou plusieurs mots-clés suivis** en un seul appel.
+
+  Les assignations existantes sont **préservées** : les tags fournis sont fusionnés avec
+  l'ensemble courant, sans créer de doublon. L'opération est donc idempotente.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+
+  Aucun paramètre de query.
+
+  ## Corps
+
+  | Champ         | Type            | Requis | Description                       |
+  | ------------- | --------------- | ------ | --------------------------------- |
+  | `keyword_ids` | array\<string\> | oui    | IDs de **mots-clés suivis**       |
+  | `tag_ids`     | array\<string\> | oui    | IDs de tags à attacher            |
+
+  Les deux champs sont explicitement requis. Aucune contrainte de taille n'est publiée, et la
+  documentation ne dit pas ce qu'il advient d'un id inexistant dans l'une ou l'autre liste.
+
+  > Malgré son nom (`keyword_ids`), le champ attend des **ids de mots-clés suivis**
+  > (`tracked keyword IDs`), comme le précise la description. Le dossier
+  > `tracked-keywords` utilise pour la même notion le nom `tracked_keyword_ids` sur le DELETE
+  > et `tag_ids` pour les tags à la création : trois conventions coexistent dans cette API.
+
+  ## ⚠️ Réponse `204`, contre `200` pour son jumeau
+
+  Cet endpoint est documenté avec un **`204 No Content`**, sans corps, alors que son jumeau
+  strictement symétrique `Unassign tag from tracking` est documenté avec un **`200`** et le
+  corps `{}`.
+
+  Les deux endpoints ont le même path préfixe, le même corps de requête et une sémantique
+  miroir : rien ne justifie fonctionnellement cette divergence. L'assertion de chaque requête
+  reprend néanmoins **le code documenté pour son propre endpoint**, sans uniformisation.

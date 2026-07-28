@@ -1,0 +1,63 @@
+info:
+  name: Get SERP results w. all metrics + snapshot
+  type: http
+  seq: 1
+  description: SERP détaillée avec toutes ses features et ~50 métriques SEO par URL.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpchecker/serps?location_id=2840&kw=seo%20specialist"
+  params:
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation, 0 pour « n'importe laquelle ». Obligatoire.
+    - name: kw
+      value: seo specialist
+      type: query
+      description: Mot-clé à analyser. Obligatoire.
+    - name: platform_id
+      value: "2"
+      type: query
+      description: Plateforme — 1 = desktop (défaut), 2 = mobile. Optionnel.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get SERP results w. all metrics + snapshot
+
+  `GET /serpchecker/serps`
+
+  SERP détaillée avec l'ensemble de ses features. Retourne les résultats organiques et payants,
+  une cinquantaine de métriques SEO par URL (Moz, Majestic, Facebook, rank), des liens de
+  preview de la SERP (conservés 60 jours), l'impact des SERP features (`serpFeaturesImpact`) et
+  les données de visibilité above-the-fold (`screenCoverage`, `visPart`).
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Défaut | Description                              |
+  | ------------- | ------- | ------ | ------ | ---------------------------------------- |
+  | `location_id` | integer | oui    | —      | ID de localisation, `0` pour n'importe    |
+  | `kw`          | string  | oui    | —      | Mot-clé                                   |
+  | `platform_id` | integer | non    | `1`    | `1` = desktop, `2` = mobile               |
+
+  Résous un `location_id` via `GET /mangools/locations` (dossier « Locations »).
+
+  ## Chaînage
+
+  Le champ `_id` de la réponse est le `serp_id` attendu par
+  `GET /serpchecker/serps/{serp_id}/snapshot`. Reporte-le dans la variable `{{serpId}}`.
+
+  ## Crédits
+
+  Non documenté sur cette page. S'agissant d'un lookup SERP, un décompte est probable malgré
+  le silence de la doc — contrôle avec `GET /kwfinder/limits`.

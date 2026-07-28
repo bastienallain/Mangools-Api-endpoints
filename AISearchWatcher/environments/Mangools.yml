@@ -1,0 +1,25 @@
+name: Mangools
+color: "#22c55e"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: >-
+      Racine de l'API Mangools v3. Ne double pas le segment /v3 dans les paths, contrairement
+      à ce qu'affichent les exemples de la doc AI Search Watcher.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: monitorId
+    value: ""
+    description: ID d'un monitor, retourné dans le champ _id par POST /aiwatcher/monitor.
+
+  - name: promptId
+    value: ""
+    description: ID d'un prompt de suivi, retourné par GET /aiwatcher/monitor/{id}/prompts.

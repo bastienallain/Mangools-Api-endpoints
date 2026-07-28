@@ -1,0 +1,61 @@
+info:
+  name: Get AI monitoring detail for a brand
+  type: http
+  seq: 3
+  description: Analytics d'un monitor — mentions, citations, sentiment, visibilité.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/monitor/:id"
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor. Obligatoire.
+    - name: models
+      value: "0"
+      type: query
+      description: IDs de modèles séparés par des virgules. 0 = vue d'ensemble tous modèles. Optionnel.
+      disabled: true
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Date de début de la plage. Optionnel.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Date de fin de la plage. Optionnel.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get AI monitoring detail for a brand
+
+  `GET /aiwatcher/monitor/{id}`
+
+  Analytics détaillées d'un monitor : fréquence de mention de la marque à travers les modèles
+  et les prompts configurés, sources citées par les modèles, signaux de sentiment, et
+  évolution de la visibilité dans le temps.
+
+  ## Paramètres
+
+  | Nom      | Emplacement | Type   | Requis | Description                                           |
+  | -------- | ----------- | ------ | ------ | ----------------------------------------------------- |
+  | `id`     | path        | string | oui    | ID du monitor                                          |
+  | `models` | query       | string | non    | IDs de modèles séparés par des virgules ; `0` = tous   |
+  | `from`   | query       | date   | non    | Début de la plage                                      |
+  | `to`     | query       | date   | non    | Fin de la plage                                        |
+
+  ## Codes de statut documentés
+
+  `200`, `404`, `422`, `500`.

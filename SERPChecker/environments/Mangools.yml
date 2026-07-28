@@ -1,0 +1,21 @@
+name: Mangools
+color: "#8b5cf6"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: Racine de l'API Mangools v3.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: serpId
+    value: ""
+    description: >-
+      Identifiant de SERP, utilisé par « Get SERP snapshot image url ». Récupérable dans le
+      champ `_id` de la réponse de GET /serpchecker/serps.

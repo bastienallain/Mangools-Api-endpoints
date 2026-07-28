@@ -1,0 +1,29 @@
+info:
+  name: Exports
+  type: folder
+  seq: 3
+  description: Exports CSV du profil de backlinks complet — suggestion, création, suivi.
+
+docs: |-
+  Flux nominal en trois temps, tel que la doc le décrit :
+
+  1. `POST /linkminer/exports/suggest/` — cibles proches de ton URL (domaine racine,
+     sous-domaine, URL exacte, variantes de protocole), volume de backlinks indexés et coût
+     estimé pour chacune ;
+  2. `POST /linkminer/exports` — crée la tâche d'export, qui « requires a matching
+     suggestion » issue de l'étape 1 ;
+  3. `GET /linkminer/exports` — poll jusqu'à obtenir le `downloadURL` du CSV.
+
+  ## Trou de documentation majeur
+
+  **Aucun des deux POST ne publie de paramètre.** Ni query, ni corps, ni schéma : leurs
+  exemples cURL sont `curl -X POST "<url>"` tout court, sans `-d`. Or les deux ont besoin
+  d'une URL cible pour avoir un sens. Vérifié par deux extractions strictes ciblées sur ce
+  point précis — c'est un manque de la doc Mangools, pas de la collection.
+
+  Conséquence assumée ici : **les deux requêtes POST n'envoient aucun corps**, exactement
+  comme le cURL officiel. Un corps plausible est proposé en commentaire dans leur bloc `docs`,
+  explicitement étiqueté comme non confirmé. Ne le mets en `body` qu'après l'avoir validé
+  contre l'API réelle.
+
+  Les exports de plus de 60 jours sont archivés et ne sont plus téléchargeables.

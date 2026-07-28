@@ -1,0 +1,72 @@
+info:
+  name: Get latest used requests
+  type: http
+  seq: 1
+  description: Historique des recherches de backlinks récentes. Path erroné dans l'index Mangools.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/requests?limit=25"
+  params:
+    - name: limit
+      value: "25"
+      type: query
+      description: Nombre de résultats, maximum 25. Obligatoire, aucun défaut documenté.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get latest used requests
+
+  `GET /linkminer/requests`
+
+  « Get the history of your recent backlink lookups performed through `/linkminer/links`. Each
+  entry includes the target URL, source type (all / new / lost) and the `links_per_domain`
+  parameter that was used — useful for rebuilding a "recent searches" panel in a client. »
+  (verbatim)
+
+  ## Paramètres
+
+  | Nom     | Emplacement | Type    | Requis | Défaut | Description                          |
+  | ------- | ----------- | ------- | ------ | ------ | ------------------------------------ |
+  | `limit` | query       | integer | oui    | —      | « Limit number of result, max 25 »   |
+
+  Documenté comme obligatoire et sans valeur par défaut ; le paramètre est donc actif, à sa
+  valeur maximale.
+
+  ## Path erroné dans la table d'index
+
+  La table d'index de la doc Mangools attribue à cet endpoint le path
+  **`/siteprofiler/requests`**. C'est faux :
+
+  | Source | Path |
+  | ------ | ---- |
+  | Table d'index | `/siteprofiler/requests` |
+  | Lien de la table | `/linkminer/get-requests/` |
+  | Page de détail + exemple cURL | **`/linkminer/requests`** |
+
+  La page de détail et son cURL font foi, et c'est ce que cette collection utilise. Erreur du
+  même type que celles déjà relevées sur KWFinder et SERPChecker — la table d'index de
+  Mangools recopie les mêmes lignes d'un produit à l'autre.
+
+  ## Réserve sur l'exemple de réponse
+
+  Le corps publié est, une fois de plus, celui de `/linkminer/links` :
+  `{ url_type, available_links, links[] }` avec un backlink complet. Ça ne correspond pas à un
+  historique de requêtes, pour lequel on attendrait les champs annoncés par la description
+  (`url`, type de source, `links_per_domain`, date). Écart constaté de façon répétée et
+  cohérente sur six endpoints LinkMiner — copier-coller de la doc source, rapporté sans
+  correction. Fie-toi à la description, pas à l'exemple.
+
+  ## Crédits
+
+  Non documenté. Par analogie avec les endpoints d'historique des autres produits Mangools,
+  la lecture de l'historique ne devrait rien décompter — **non confirmé** par cette page.

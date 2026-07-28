@@ -1,0 +1,68 @@
+info:
+  name: Get all tags for tracking
+  type: http
+  seq: 2
+  description: Tags rattachés à un tracking précis, le plus récent d'abord.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all tags for tracking
+
+  `GET /serpwatcher/trackings/{tracking_id}/tags`
+
+  Retourne les tags rattachés à **un seul tracking**, triés par date de création décroissante.
+  Pour une liste transversale au compte, utilise `Get all tags` (`GET /serpwatcher/tags`).
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+
+  Aucun paramètre de query documenté, aucun corps.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "name": "string",
+    "color": "string",
+    "created_at": "string"
+  }
+  ```
+
+  Schéma identique à celui de `Get all tags`.
+
+  ## ⚠️ Attention au partage de path avec le DELETE
+
+  Ce path est **le même que celui de `Deletes tag from tracking`** — seul le verbe change. Le
+  `DELETE` ajoute par-dessus un query param `?tag_id=…`. Si tu dupliques cette requête pour en
+  faire une suppression, n'oublie pas ce paramètre : sans lui, la cible du DELETE serait
+  ambiguë.
+
+  ## Prérequis
+
+  La documentation mentionne une clé API valide, ce qui est vrai partout. La formulation
+  laisse aussi entendre qu'un **tracking actif** est nécessaire, mais ce point est **déduit
+  du texte, pas affirmé explicitement** — le comportement sur un tracking supprimé (soft-delete)
+  n'est pas documenté.

@@ -1,0 +1,463 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools SERPChecker API
+  summary: Analyse détaillée des SERP — résultats organiques et payants, métriques par URL, snapshots.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#8b5cf6"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: serpId
+          value: ""
+          description: Identifiant de SERP, utilisé par « Get SERP snapshot image url ». Récupérable dans le champ `_id` de la réponse de GET /serpchecker/serps.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: SERPs
+      type: folder
+      seq: 1
+      description: Analyse de SERP complète, reparsing forcé et snapshot.
+    items:
+      - info:
+          name: Get SERP results w. all metrics + snapshot
+          type: http
+          seq: 1
+          description: SERP détaillée avec toutes ses features et ~50 métriques SEO par URL.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpchecker/serps?location_id=2840&kw=seo%20specialist"
+          params:
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation, 0 pour « n'importe laquelle ». Obligatoire.
+            - name: kw
+              value: seo specialist
+              type: query
+              description: Mot-clé à analyser. Obligatoire.
+            - name: platform_id
+              value: "2"
+              type: query
+              description: Plateforme — 1 = desktop (défaut), 2 = mobile. Optionnel.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get SERP results w. all metrics + snapshot
+
+          `GET /serpchecker/serps`
+
+          SERP détaillée avec l'ensemble de ses features. Retourne les résultats organiques et payants,
+          une cinquantaine de métriques SEO par URL (Moz, Majestic, Facebook, rank), des liens de
+          preview de la SERP (conservés 60 jours), l'impact des SERP features (`serpFeaturesImpact`) et
+          les données de visibilité above-the-fold (`screenCoverage`, `visPart`).
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Défaut | Description                              |
+          | ------------- | ------- | ------ | ------ | ---------------------------------------- |
+          | `location_id` | integer | oui    | —      | ID de localisation, `0` pour n'importe    |
+          | `kw`          | string  | oui    | —      | Mot-clé                                   |
+          | `platform_id` | integer | non    | `1`    | `1` = desktop, `2` = mobile               |
+
+          Résous un `location_id` via `GET /mangools/locations` (dossier « Locations »).
+
+          ## Chaînage
+
+          Le champ `_id` de la réponse est le `serp_id` attendu par
+          `GET /serpchecker/serps/{serp_id}/snapshot`. Reporte-le dans la variable `{{serpId}}`.
+
+          ## Crédits
+
+          Non documenté sur cette page. S'agissant d'un lookup SERP, un décompte est probable malgré
+          le silence de la doc — contrôle avec `GET /kwfinder/limits`.
+      - info:
+          name: Get reparsed SERP results w. all metrics + snapshot
+          type: http
+          seq: 2
+          description: Même chose que Get SERP results, en forçant un reparsing de la SERP.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpchecker/serps/reset?location_id=2840&kw=seo%20specialist"
+          params:
+            - name: location_id
+              value: "2840"
+              type: query
+              description: ID de localisation, 0 pour « n'importe laquelle ». Obligatoire.
+            - name: kw
+              value: seo specialist
+              type: query
+              description: Mot-clé à analyser. Obligatoire.
+            - name: platform_id
+              value: "2"
+              type: query
+              description: Plateforme — 1 = desktop (défaut), 2 = mobile. Optionnel.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get reparsed SERP results w. all metrics + snapshot
+
+          `GET /serpchecker/serps/reset`
+
+          Force un reparsing de la SERP au lieu de servir la version en cache. Mêmes paramètres et
+          mêmes données que `GET /serpchecker/serps`.
+
+          ## Paramètres
+
+          | Nom           | Type    | Requis | Défaut | Description                              |
+          | ------------- | ------- | ------ | ------ | ---------------------------------------- |
+          | `location_id` | integer | oui    | —      | ID de localisation, `0` pour n'importe    |
+          | `kw`          | string  | oui    | —      | Mot-clé                                   |
+          | `platform_id` | integer | non    | `1`    | `1` = desktop, `2` = mobile               |
+
+          ## Différence de forme avec `/serpchecker/serps`
+
+          Attention au parsing : la doc Mangools présente la réponse de `serps` comme un **objet**,
+          et celle de `serps/reset` comme un **tableau contenant ce même objet**. Même contenu, mais
+          un niveau d'imbrication en plus ici.
+
+          ## Crédits
+
+          Non documenté. Un reparsing forcé contourne par nature le cache — attends-toi à ce qu'il
+          soit décompté, et contrôle avec `GET /kwfinder/limits`.
+      - info:
+          name: Get SERP snapshot image url
+          type: http
+          seq: 3
+          description: URL de l'image de snapshot d'une SERP déjà analysée.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpchecker/serps/:serp_id/snapshot"
+          params:
+            - name: serp_id
+              value: "{{serpId}}"
+              type: path
+              description: Identifiant de la SERP, issu du champ _id de GET /serpchecker/serps.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get SERP snapshot image url
+
+          `GET /serpchecker/serps/{serp_id}/snapshot`
+
+          Retourne l'URL d'une image de snapshot pour une SERP déjà analysée. L'image est rendue à
+          partir des données SERP stockées.
+
+          Réponse : `{ "image": "..." }`.
+
+          ## Paramètres
+
+          | Nom       | Emplacement | Type   | Requis | Description             |
+          | --------- | ----------- | ------ | ------ | ----------------------- |
+          | `serp_id` | path        | string | oui    | Identifiant de la SERP  |
+
+          ## Prérequis
+
+          Exige un appel préalable à `GET /serpchecker/serps` ayant produit le `serp_id`. Copie le
+          champ `_id` de sa réponse dans la variable d'environnement `{{serpId}}`.
+
+          ## Erreurs
+
+          **404 Not Found** si le `serp_id` est introuvable.
+    docs: |-
+      Cœur de SERPChecker. `serps` retourne la SERP telle que Mangools l'a en cache ;
+      `serps/reset` force un reparsing.
+
+      Le snapshot exige un `serp_id` issu d'un appel préalable à `serps` — copie le champ `_id`
+      de la réponse dans la variable d'environnement `{{serpId}}`.
+  - info:
+      name: Metrics
+      type: folder
+      seq: 2
+      description: Métriques SEO d'une URL isolée, sans lancer d'analyse SERP complète.
+    items:
+      - info:
+          name: Get url-metrics for url
+          type: http
+          seq: 1
+          description: DA/PA Moz et Citation/Trust Flow Majestic pour une URL.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpchecker/url-metrics?url=https%3A%2F%2Fmangools.com"
+          params:
+            - name: url
+              value: https://mangools.com
+              type: query
+              description: URL cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get url-metrics for url
+
+          `GET /serpchecker/url-metrics`
+
+          Métriques SEO d'une URL : Domain Authority et Page Authority (Moz), Citation Flow et Trust
+          Flow (Majestic). Utile pour enrichir des URLs concurrentes sans lancer une analyse SERP
+          complète.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description |
+          | ----- | ------ | ------ | ----------- |
+          | `url` | string | oui    | URL cible   |
+
+          ## Path corrigé
+
+          La table d'index de la doc Mangools attribue cet endpoint à `/linkminer/url-metrics`.
+          C'est faux : sa page de détail et son exemple cURL montrent `/serpchecker/url-metrics`,
+          et c'est ce que cette requête utilise. LinkMiner possède par ailleurs son propre
+          `/linkminer/url-metrics`, distinct.
+
+          ## Réserve sur la réponse documentée
+
+          La description annonce des métriques DA/PA/CF/TF, mais l'exemple de réponse publié par
+          Mangools est en réalité une structure de backlinks (`url_type`, `available_links`,
+          `links[]` avec `source_tf`/`target_cf`, ancres, dates de crawl…) — le schéma d'un endpoint
+          de liens, pas d'un résumé d'autorité. Description et exemple se contredisent ; seule un
+          appel réel tranche.
+
+          ## Crédits
+
+          Décompté du quota **Keyword lookups**. Les requêtes identiques dans les 24 h sont servies
+          depuis le cache. C'est le seul endpoint SERPChecker dont la doc mentionne un décompte.
+  - info:
+      name: Locations
+      type: folder
+      seq: 3
+      description: Résolution des IDs de géociblage, partagés par tous les produits Mangools.
+    items:
+      - info:
+          name: Get list of all locations
+          type: http
+          seq: 1
+          description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations?query=New%20York"
+          params:
+            - name: query
+              value: New York
+              type: query
+              description: Nom de la localisation recherchée. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of all locations
+
+          `GET /mangools/locations`
+
+          Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou
+          ville. Retourne jusqu'à **100 localisations actives** correspondantes, triées par type puis
+          par nom.
+
+          Chaque entrée porte `_id` (la valeur à utiliser comme `location_id`), `canonical_name`,
+          `country_code`, `google_domain`, `target_type` (`Country` / `State` / `City`…),
+          `parent_id` et `tld`.
+
+          ## Paramètres
+
+          | Nom     | Type   | Requis | Description                         |
+          | ------- | ------ | ------ | ----------------------------------- |
+          | `query` | string | oui    | Nom du lieu (pays / région / ville) |
+
+          > Le champ `_id` est retourné tantôt comme chaîne (`"21167"`), tantôt comme entier
+          > (`1023191`) dans l'exemple officiel de Mangools. Prévois les deux côté client.
+      - info:
+          name: Get detail of location
+          type: http
+          seq: 2
+          description: Résout un location_id en nom canonique, code pays et hiérarchie.
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations/:location"
+          params:
+            - name: location
+              value: "21167"
+              type: path
+              description: ID de la localisation à résoudre. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of location
+
+          `GET /mangools/locations/{location}`
+
+          Récupère une localisation unique par son ID, et résout son nom canonique, son code pays et
+          sa hiérarchie (`parent_id`).
+
+          ## Paramètres
+
+          | Nom        | Emplacement | Type   | Requis | Description                       |
+          | ---------- | ----------- | ------ | ------ | --------------------------------- |
+          | `location` | path        | string | oui    | ID de la localisation (ex. 21167) |
+
+          ## Erreurs
+
+          **404 Not Found** si l'ID de localisation est inconnu.
+    docs: |-
+      Ces deux endpoints vivent sous `/mangools/` et non `/serpchecker/` : les `location_id` sont
+      **partagés entre KWFinder, SERPChecker, SERPWatcher et AI Search Watcher**, partout où un
+      endpoint accepte un paramètre de localisation.
+
+      Utilise-les pour alimenter le `location_id` des requêtes du dossier « SERPs » : recherche
+      par nom via `GET /mangools/locations`, résolution par ID via
+      `GET /mangools/locations/{location}`.
+  - info:
+      name: Account
+      type: folder
+      seq: 4
+      description: Historique des recherches SERP du compte.
+    items:
+      - info:
+          name: Get latest requests
+          type: http
+          seq: 1
+          description: Historique des recherches SERP récentes du compte.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpchecker/requests?limit=25"
+          params:
+            - name: limit
+              value: "25"
+              type: query
+              description: Nombre de résultats, max 25. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get latest requests
+
+          `GET /serpchecker/requests`
+
+          Historique des recherches SERP récentes effectuées via `GET /serpchecker/serps`. Chaque
+          entrée porte le mot-clé interrogé et sa localisation — de quoi reconstruire un panneau
+          « recherches récentes » côté client.
+
+          ## Paramètres
+
+          | Nom     | Type    | Requis | Contrainte | Description         |
+          | ------- | ------- | ------ | ---------- | ------------------- |
+          | `limit` | integer | oui    | max `25`   | Nombre de résultats |
+
+          ## Path corrigé
+
+          La table d'index de la doc Mangools attribue cet endpoint à `/siteprofiler/requests`.
+          C'est faux : sa page de détail et son exemple cURL montrent `/serpchecker/requests`, et
+          c'est ce que cette requête utilise. SiteProfiler possède par ailleurs son propre
+          `/siteprofiler/requests`, distinct.
+
+          ## Réserve sur la réponse documentée
+
+          Mangools documente la réponse comme un **objet unique** (`{_id, owner, url, created_at}`)
+          alors que la description parle d'un historique, donc de plusieurs entrées. La doc ne
+          tranche pas ; prévois les deux côté client.
+docs: |-
+  # Mangools SERPChecker API
+
+  Collection couvrant les 7 endpoints documentés sur <https://apidocs.mangools.com/serpchecker/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## Endpoints
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `GET /serpchecker/serps` | SERP complète : organique, payant, ~50 métriques SEO par URL, SERP features |
+  | `GET /serpchecker/serps/reset` | Même chose, en forçant un reparsing de la SERP |
+  | `GET /serpchecker/serps/{serp_id}/snapshot` | URL de l'image de snapshot d'une SERP déjà analysée |
+  | `GET /serpchecker/url-metrics` | DA/PA Moz et CF/TF Majestic pour une URL isolée |
+  | `GET /serpchecker/requests` | Historique des recherches SERP récentes |
+  | `GET /mangools/locations` | Recherche de `location_id` par nom |
+  | `GET /mangools/locations/{location}` | Résolution d'un `location_id` |
+
+  ## Deux paths que la documentation Mangools donne faux
+
+  Sa table d'index attribue deux endpoints aux mauvais produits. Les pages de détail et leurs
+  exemples cURL font foi, et c'est ce que cette collection utilise :
+
+  | Endpoint | Path dans l'index | Path réel |
+  | -------- | ----------------- | --------- |
+  | Get latest requests | `/siteprofiler/requests` | `/serpchecker/requests` |
+  | Get url-metrics for url | `/linkminer/url-metrics` | `/serpchecker/url-metrics` |
+
+  ## Crédits
+
+  Seul `/serpchecker/url-metrics` documente un décompte : quota **Keyword lookups**, requêtes
+  identiques servies depuis le cache pendant 24 h. Les six autres pages ne mentionnent aucun
+  quota — ce qui, pour des lookups SERP, est probablement une omission de la doc plutôt qu'une
+  gratuité réelle. Vérifie ta consommation avec `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

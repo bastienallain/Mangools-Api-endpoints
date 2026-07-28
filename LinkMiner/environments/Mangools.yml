@@ -1,0 +1,36 @@
+name: Mangools
+color: "#ec4899"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: Racine de l'API Mangools v3.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: targetUrl
+    value: mangools.com
+    description: >-
+      Cible analysée par LinkMiner — URL, domaine, sous-domaine ou path. Utilisée par
+      GET /linkminer/links et GET /linkminer/url-metrics.
+
+  - name: linkId
+    value: ""
+    description: >-
+      Identifiant d'un backlink, attendu par PATCH /linkminer/favorite-links/{link_id}.
+      C'est le champ `_id` d'un lien retourné par GET /linkminer/links — une chaîne
+      hexadécimale (ex. c1030729bd419e238a1e50351361fa56), malgré le type `integer`
+      affiché par la documentation Mangools.
+
+  - name: listId
+    value: ""
+    description: >-
+      Identifiant d'une liste de favoris, attendu par GET /linkminer/favorites/{link_id} et
+      DELETE /linkminer/favorites/{list_id} — deux noms différents pour la même ressource
+      dans la documentation source. Récupérable via GET /linkminer/favorites.

@@ -1,0 +1,45 @@
+info:
+  name: Get monitor settings
+  type: http
+  seq: 4
+  description: Configuration courante d'un monitor — marque, domaine, modèles, rapports.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/monitor/:id/settings"
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get monitor settings
+
+  `GET /aiwatcher/monitor/{id}/settings`
+
+  Configuration courante d'un monitor : nom de marque, domaine, localisation, plateforme,
+  modèles IA configurés, langue, et activation des rapports par e-mail. Pratique pour
+  pré-remplir un formulaire de réglages côté client.
+
+  Réponse : `{ location_id, platform_id, brand, domain, models, language_id, reports_active }`.
+
+  ## Paramètres
+
+  | Nom  | Emplacement | Type   | Requis | Description    |
+  | ---- | ----------- | ------ | ------ | -------------- |
+  | `id` | path        | string | oui    | ID du monitor  |
+
+  ## Codes de statut documentés
+
+  `200`, `404`, `500`.

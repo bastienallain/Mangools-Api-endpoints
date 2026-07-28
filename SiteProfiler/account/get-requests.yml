@@ -1,0 +1,41 @@
+info:
+  name: Get latest used requests (30 derniers jours)
+  type: http
+  seq: 1
+  description: Historique des analyses SiteProfiler effectuées sur les 30 derniers jours.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/requests"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get latest used requests (last in 30 days)
+
+  `GET /siteprofiler/requests`
+
+  Historique des analyses SiteProfiler des 30 derniers jours — de quoi reconstruire un
+  panneau « analyses récentes » côté client.
+
+  Aucun paramètre : ni query, ni pagination documentée.
+
+  ## Réserve sur la documentation
+
+  Mangools documente la réponse comme un **objet unique**
+  (`{_id, owner, url, created_at}`), alors que la description parle d'un historique sur
+  30 jours, donc de plusieurs entrées. La doc ne tranche pas entre objet et tableau
+  d'objets ; prévois les deux côté client tant que tu ne l'as pas observé.
+
+  ## Prérequis
+
+  Aucun, hormis une clé API valide — cette page ne mentionne pas l'exigence d'un `overview`
+  préalable qui s'applique aux endpoints du dossier « Analysis ».

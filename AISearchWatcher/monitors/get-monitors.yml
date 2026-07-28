@@ -1,0 +1,42 @@
+info:
+  name: Get all AI monitors for user
+  type: http
+  seq: 1
+  description: Tous les monitors de marque du compte, avec leurs métriques de visibilité.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/monitors"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all AI monitors for user
+
+  `GET /aiwatcher/monitors`
+
+  Tous les monitors AI Search Watcher du compte. Chaque monitor décrit une marque suivie à
+  travers les moteurs de réponse IA : son nom, son domaine, les modèles configurés et ses
+  métriques de visibilité courantes.
+
+  Aucun paramètre.
+
+  ## Structure de la réponse
+
+  `monitors[]`, chaque entrée portant `brand`, `brandVariations`, `domain`, `location_id`,
+  `language_id`, `platform_id`, `models`, `perception` / `perceptions`, un `share_token`, les
+  drapeaux `has_pending_changes` et `perception_stale`, et un objet `history` indexé par
+  période contenant `aggregatedStats` ventilés `overall` / `byModel` / `byPrompt`
+  (`avgVisibility`, `avgPosition`, `avgScore`, `cost`, `topBrands`).
+
+  ## Codes de statut documentés
+
+  `200`, `422`, `500`.

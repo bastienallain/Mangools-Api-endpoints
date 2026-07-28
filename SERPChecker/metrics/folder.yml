@@ -1,0 +1,5 @@
+info:
+  name: Metrics
+  type: folder
+  seq: 2
+  description: Métriques SEO d'une URL isolée, sans lancer d'analyse SERP complète.

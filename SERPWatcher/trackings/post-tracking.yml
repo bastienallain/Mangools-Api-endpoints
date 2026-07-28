@@ -1,0 +1,81 @@
+info:
+  name: Create tracking
+  type: http
+  seq: 2
+  description: Crée une campagne de suivi pour un domaine, une localisation et une plateforme.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "domain": "example.com",
+        "location_id": 2840,
+        "platform_id": 1,
+        "keywords": [
+          "seo tools",
+          "rank tracker"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create tracking
+
+  `POST /serpwatcher/trackings`
+
+  Crée une nouvelle campagne de suivi pour **un seul domaine**, sur une localisation et une
+  plateforme de recherche données. Pour créer plusieurs combinaisons d'un coup, utilise
+  `Create trackings` (`/serpwatcher/multiple-trackings`).
+
+  Une fois le tracking créé, ses mots-clés sont **mis en file d'attente pour crawl SERP**, et
+  des rapports email hebdomadaire et mensuel par défaut sont générés automatiquement.
+
+  ## Corps
+
+  | Champ         | Type            | Requis | Description                              |
+  | ------------- | --------------- | ------ | ---------------------------------------- |
+  | `domain`      | string          | oui    | Domaine cible                            |
+  | `location_id` | number          | oui    | ID de localisation (`GET /mangools/locations`) |
+  | `platform_id` | number          | oui    | ID de plateforme de recherche            |
+  | `keywords`    | array\<string\> | oui    | Liste initiale de mots-clés à suivre     |
+
+  > Le caractère obligatoire des quatre champs est **implicite** : la documentation les liste
+  > tous dans le schéma et l'exemple, mais ne publie pas de colonne « required ». Aucune
+  > contrainte (longueur, nombre maximum de mots-clés, format du domaine) n'est publiée.
+
+  > Les valeurs de `platform_id` ne sont **documentées nulle part** dans les 28 pages
+  > SERPWatcher. Lis un tracking existant via `Get all trackings` pour découvrir celles que ton
+  > compte utilise. `location_id: 2840` correspond aux États-Unis dans la nomenclature de
+  > géociblage Google Ads.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "tracking": "string",
+    "keywords": "string",
+    "postponed_processing": "string"
+  }
+  ```
+
+  `postponed_processing` reflète vraisemblablement la mise en file d'attente du crawl, mais sa
+  sémantique exacte n'est pas documentée.
+
+  ## Codes d'erreur
+
+  **`409`** si la combinaison domaine / localisation / plateforme existe déjà.

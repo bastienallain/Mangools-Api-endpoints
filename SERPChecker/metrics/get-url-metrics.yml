@@ -1,0 +1,59 @@
+info:
+  name: Get url-metrics for url
+  type: http
+  seq: 1
+  description: DA/PA Moz et Citation/Trust Flow Majestic pour une URL.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpchecker/url-metrics?url=https%3A%2F%2Fmangools.com"
+  params:
+    - name: url
+      value: https://mangools.com
+      type: query
+      description: URL cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get url-metrics for url
+
+  `GET /serpchecker/url-metrics`
+
+  Métriques SEO d'une URL : Domain Authority et Page Authority (Moz), Citation Flow et Trust
+  Flow (Majestic). Utile pour enrichir des URLs concurrentes sans lancer une analyse SERP
+  complète.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description |
+  | ----- | ------ | ------ | ----------- |
+  | `url` | string | oui    | URL cible   |
+
+  ## Path corrigé
+
+  La table d'index de la doc Mangools attribue cet endpoint à `/linkminer/url-metrics`.
+  C'est faux : sa page de détail et son exemple cURL montrent `/serpchecker/url-metrics`,
+  et c'est ce que cette requête utilise. LinkMiner possède par ailleurs son propre
+  `/linkminer/url-metrics`, distinct.
+
+  ## Réserve sur la réponse documentée
+
+  La description annonce des métriques DA/PA/CF/TF, mais l'exemple de réponse publié par
+  Mangools est en réalité une structure de backlinks (`url_type`, `available_links`,
+  `links[]` avec `source_tf`/`target_cf`, ancres, dates de crawl…) — le schéma d'un endpoint
+  de liens, pas d'un résumé d'autorité. Description et exemple se contredisent ; seule un
+  appel réel tranche.
+
+  ## Crédits
+
+  Décompté du quota **Keyword lookups**. Les requêtes identiques dans les 24 h sont servies
+  depuis le cache. C'est le seul endpoint SERPChecker dont la doc mentionne un décompte.

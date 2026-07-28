@@ -1,0 +1,73 @@
+info:
+  name: Get detail of location
+  type: http
+  seq: 2
+  description: Résout une localisation de géociblage à partir de son identifiant.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/mangools/locations/:location"
+  params:
+    - name: location
+      value: "21167"
+      type: path
+      description: >-
+        Location ID à résoudre. Obligatoire. 21167 correspond à l'État de New York dans
+        l'exemple officiel de Mangools.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get detail of location
+
+  `GET /mangools/locations/{location}`
+
+  Résout une seule localisation de géociblage à partir de son identifiant : nom canonique,
+  code pays et hiérarchie.
+
+  Les `location_id` sont **communs à KWFinder, SERPChecker, SERPWatcher et
+  AI Search Watcher** — d'où le namespace `/mangools/` et non `/serpwatcher/`.
+
+  ## Paramètres
+
+  | Nom        | Emplacement | Type   | Requis | Description             |
+  | ---------- | ----------- | ------ | ------ | ----------------------- |
+  | `location` | path        | string | oui    | Location ID à résoudre  |
+
+  Noter que le paramètre s'appelle `location` et non `location_id`, alors que c'est bien un
+  identifiant — et que c'est sous le nom `location_id` qu'il est passé à `Create tracking`.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "active": true,
+    "canonical_name": "New York, United States",
+    "code": "us",
+    "country_code": "US",
+    "created_at": 1588773715,
+    "google_domain": "google.us",
+    "label": "New York, United States",
+    "name": "New York",
+    "parent_id": 2840,
+    "status": "Active",
+    "target_type": "State",
+    "tld": "us",
+    "type": 70,
+    "_id": "21167"
+  }
+  ```
+
+  Même schéma d'élément que `Get list of all locations`, hors tableau.
+
+  ## Codes d'erreur
+
+  **`404`** pour un identifiant de localisation non reconnu.

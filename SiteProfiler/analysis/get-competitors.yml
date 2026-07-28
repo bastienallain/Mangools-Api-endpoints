@@ -1,0 +1,43 @@
+info:
+  name: Get competitors
+  type: http
+  seq: 4
+  description: Domaines concurrents avec leur score. Nécessite un overview récent.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/competitors?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get competitors
+
+  `GET /siteprofiler/competitors`
+
+  Domaines concurrents de l'URL ou du domaine cible. Chaque entrée porte son `domain`, son
+  `topRank`, ses IPs référentes, ses métriques Facebook et un `score` de proximité.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description                  |
+  | ----- | ------ | ------ | ---------------------------- |
+  | `url` | string | oui    | URL / domaine / sous-domaine |
+
+  ## Prérequis
+
+  Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+  overview récent, l'endpoint répond `429 Not in history`.

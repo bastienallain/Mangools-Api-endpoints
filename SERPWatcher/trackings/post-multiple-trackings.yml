@@ -1,0 +1,87 @@
+info:
+  name: Create trackings
+  type: http
+  seq: 8
+  description: Crée en une fois un tracking par combinaison localisation × plateforme pour un domaine.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/multiple-trackings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "domain": "example.com",
+        "location_ids": [
+          2840,
+          2250
+        ],
+        "platform_ids": [
+          1
+        ],
+        "keywords": [
+          "seo tools",
+          "rank tracker"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create trackings
+
+  `POST /serpwatcher/multiple-trackings`
+
+  Crée **plusieurs trackings d'un coup** pour un même domaine et un même jeu de mots-clés.
+  Passe `location_ids[]` et `platform_ids[]` : l'endpoint crée un tracking pour **chaque
+  combinaison (localisation × plateforme)** qui n'existe pas encore sur le domaine.
+
+  Avec l'exemple ci-contre (2 localisations × 1 plateforme), jusqu'à 2 trackings sont créés.
+
+  Chaque nouveau tracking reçoit la liste complète de mots-clés ainsi que des rapports email
+  hebdomadaire et mensuel par défaut.
+
+  ## Corps
+
+  | Champ          | Type            | Requis | Description                                |
+  | -------------- | --------------- | ------ | ------------------------------------------ |
+  | `domain`       | string          | oui    | Domaine cible, commun à tous les trackings |
+  | `location_ids` | array\<number\> | oui    | IDs de localisation                        |
+  | `platform_ids` | array\<number\> | oui    | IDs de plateforme de recherche             |
+  | `keywords`     | array\<string\> | oui    | Mots-clés appliqués à chaque tracking créé |
+
+  > Comme pour `Create tracking`, le caractère obligatoire des quatre champs est **implicite** :
+  > la doc les liste tous sans publier de colonne « required ». Aucune borne n'est documentée
+  > sur le nombre de combinaisons ou de mots-clés acceptés en une requête.
+
+  ## Réponse `200`
+
+  ```json
+  [
+    {
+      "tracking": "string",
+      "keywords": "string",
+      "postponed_processing": "string"
+    }
+  ]
+  ```
+
+  Un élément par tracking effectivement créé — le schéma est le même que celui de
+  `Create tracking`, mais enveloppé dans un tableau.
+
+  ## Comportement en cas de doublon
+
+  Les combinaisons déjà existantes sont **ignorées silencieusement** : elles n'apparaissent
+  simplement pas dans le tableau de réponse. **`409`** n'est retourné que si **toutes** les
+  combinaisons demandées existent déjà.

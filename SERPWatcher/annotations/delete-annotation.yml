@@ -1,0 +1,54 @@
+info:
+  name: Remove annotation
+  type: http
+  seq: 3
+  description: ⚠️ Destructif — supprime une annotation de la timeline d'un tracking. Réponse 204.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations/:annotation_id"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: annotation_id
+      value: "{{annotationId}}"
+      type: path
+      description: ID de l'annotation à supprimer. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # ⚠️ Remove annotation
+
+  `DELETE /serpwatcher/trackings/{tracking_id}/annotations/{annotation_id}`
+
+  **Requête destructrice.** Supprime une annotation utilisateur de la timeline d'un tracking.
+  Retourne **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom             | Emplacement | Type   | Requis | Description                     |
+  | --------------- | ----------- | ------ | ------ | ------------------------------- |
+  | `tracking_id`   | path        | string | oui    | Tracking ID                     |
+  | `annotation_id` | path        | string | oui    | ID de l'annotation à supprimer  |
+
+  Aucun paramètre de query, aucun corps.
+
+  ## Réserve
+
+  **Aucun soft-delete ni endpoint de restauration n'est mentionné** pour les annotations,
+  contrairement aux trackings et aux mots-clés suivis. À traiter comme définitive.
+
+  Récupérer un `annotation_id` demande de passer par le champ `annotations` de la réponse de
+  `POST /serpwatcher/trackings/{tracking_id}/stats` : il n'existe aucun endpoint documenté de
+  listing des annotations.

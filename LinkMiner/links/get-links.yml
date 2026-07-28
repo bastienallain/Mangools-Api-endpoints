@@ -1,0 +1,91 @@
+info:
+  name: Get backlinks
+  type: http
+  seq: 1
+  description: Backlinks d'une URL, d'un domaine ou d'un path — 500 par page.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/links?url={{targetUrl}}&source=0&page=0&links_per_domain=1"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL, domaine ou path à analyser. Obligatoire.
+    - name: source
+      value: "0"
+      type: query
+      description: Filtre de source — 0 = all (défaut), 1 = new, 2 = lost. Obligatoire.
+    - name: page
+      value: "0"
+      type: query
+      description: Numéro de page, 0-indexé, 500 liens par page. Obligatoire.
+    - name: links_per_domain
+      value: "1"
+      type: query
+      description: >-
+        0 = tous les liens, 1 = un seul lien par domaine référent. Obligatoire.
+        La doc recommande 1 « for optimal quality results ».
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get backlinks
+
+  `GET /linkminer/links`
+
+  Liste des backlinks pointant vers une URL, un domaine ou un path, **jusqu'à 500 par page**.
+  La pagination se fait via `page`. La documentation recommande `links_per_domain=1` « for
+  optimal quality results » (formulation rapportée par le scraping, non garantie verbatim).
+
+  ## Paramètres
+
+  | Nom                | Emplacement | Type    | Requis | Défaut | Description                                   |
+  | ------------------ | ----------- | ------- | ------ | ------ | --------------------------------------------- |
+  | `url`              | query       | string  | oui    | —      | URL, domaine ou path à analyser               |
+  | `source`           | query       | integer | oui    | `0`    | `0` = all, `1` = new, `2` = lost              |
+  | `page`             | query       | integer | oui    | —      | Numéro de page, 0-indexé, 500 liens par page  |
+  | `links_per_domain` | query       | integer | oui    | —      | `0` = tous, `1` = un lien par domaine référent |
+
+  Les quatre paramètres sont documentés comme **obligatoires**, y compris `source` qui a
+  pourtant un défaut affiché — ils sont donc tous actifs ici.
+
+  ## Réponse
+
+  Objet `{ url_type, available_links, links[] }`. Chaque lien porte notamment `source`,
+  `target`, `anchor`, `type`, `first_seen` / `last_seen` / `last_crawl`, les métriques
+  Majestic `source_tf` / `source_cf` / `target_tf` / `target_cf`, les drapeaux
+  `no_follow` / `redirect` / `frame` / `image` / `deleted`, et l'identifiant `_id`.
+
+  C'est le **seul endpoint LinkMiner pour lequel cet exemple de réponse a du sens** : la doc
+  source le recopie à l'identique sur au moins cinq autres pages où il est incohérent
+  (voir `links/get-url-metrics.yml`, le dossier « Favorites » et `account/get-requests.yml`).
+
+  ## Chaînage
+
+  Le champ `_id` d'un lien est le `link_id` attendu par
+  `PATCH /linkminer/favorite-links/{link_id}`. C'est une **chaîne hexadécimale**
+  (`"c1030729bd419e238a1e50351361fa56"` dans l'exemple officiel) — reporte-la dans
+  `{{linkId}}`.
+
+  ## Crédits
+
+  « Each request is counted towards to your **Backlink rows** limit. It is reduced for each
+  returned link. » (rapporté verbatim). Autrement dit, le coût croît avec le nombre de liens
+  retournés, pas avec le nombre d'appels.
+
+  ## Filtres absents de la documentation
+
+  Rien ne permet, dans les paramètres documentés, de filtrer par nofollow/dofollow, par
+  Trust Flow / Citation Flow, par plage de dates ou par type de lien : ces informations
+  n'existent **qu'en sortie**, dans les champs `no_follow`, `source_tf`, `first_seen`,
+  `type`… Seuls `source` et `links_per_domain` sont des filtres. Le tri côté client reste
+  donc la seule option.

@@ -1,0 +1,13 @@
+info:
+  name: Overview
+  type: folder
+  seq: 1
+  description: Point d'entrée obligatoire — à lancer avant tout endpoint du dossier Analysis.
+
+docs: |-
+  `overview` est la porte d'entrée de SiteProfiler. Les quatre endpoints du dossier
+  « Analysis » exigent un appel `overview` sur la même URL dans les 24 h qui précèdent,
+  faute de quoi ils répondent `429 Not in history`.
+
+  Change l'URL analysée via la variable d'environnement `{{targetUrl}}` : les cinq endpoints
+  d'analyse la partagent.

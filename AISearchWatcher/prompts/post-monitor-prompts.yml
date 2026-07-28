@@ -1,0 +1,57 @@
+info:
+  name: Add prompts to a monitor
+  type: http
+  seq: 3
+  description: Ajoute un ou plusieurs prompts à un monitor existant.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/aiwatcher/monitor/:id/prompts"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "prompts": [
+          "quel outil SEO pour la recherche de mots-clés en 2026 ?"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Add prompts to a monitor
+
+  `POST /aiwatcher/monitor/{id}/prompts`
+
+  Ajoute un ou plusieurs prompts à un monitor existant. Le monitor commencera à collecter des
+  réponses pour ces nouveaux prompts, sur tous les modèles configurés, **au prochain cycle
+  programmé** — pas immédiatement.
+
+  Réponse : `{ "added_count": n }`.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type            | Requis | Contrainte      | Description       |
+  | --------- | ----------- | --------------- | ------ | --------------- | ----------------- |
+  | `id`      | path        | string          | oui    | —               | ID du monitor     |
+  | `prompts` | body        | array\<string\> | oui    | au moins 1 item | Prompts à ajouter |
+
+  ## Codes de statut documentés
+
+  `200`, `404`.

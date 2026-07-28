@@ -1,0 +1,45 @@
+info:
+  name: Delete AI monitoring for a brand
+  type: http
+  seq: 6
+  description: "⚠️ Destructif — supprime le monitor. L'historique reste consultable."
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/aiwatcher/monitor/:id"
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor à supprimer. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Delete AI monitoring for a brand
+
+  `DELETE /aiwatcher/monitor/{id}`
+
+  ⚠️ **Requête destructrice.** Supprime un monitor du compte. Il cesse immédiatement de
+  collecter de nouvelles réponses ; les données historiques déjà collectées restent
+  disponibles sur le compte pour l'analytique.
+
+  Retourne **200** avec un objet vide (`{}`) — et non un `204`.
+
+  ## Paramètres
+
+  | Nom  | Emplacement | Type   | Requis | Description               |
+  | ---- | ----------- | ------ | ------ | ------------------------- |
+  | `id` | path        | string | oui    | ID du monitor à supprimer |
+
+  ## Codes de statut documentés
+
+  `200`, `404`, `422`, `500`.

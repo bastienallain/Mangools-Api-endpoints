@@ -1,0 +1,63 @@
+info:
+  name: Get url metrics for target URL
+  type: http
+  seq: 2
+  description: Citation Flow, Trust Flow, domaines référents et nombre de backlinks d'une cible.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/url-metrics?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: >-
+        URL, domaine ou sous-domaine cible. Obligatoire. Documenté comme `integer` par
+        Mangools — voir la réserve dans les docs de cette requête.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get url metrics for target URL
+
+  `GET /linkminer/url-metrics`
+
+  Métriques SEO d'une cible unique : Citation Flow, Trust Flow, nombre de domaines référents,
+  nombre de backlinks, et la source des données (Majestic). Fonctionne sur une URL, un
+  domaine ou un sous-domaine.
+
+  ## Paramètres
+
+  | Nom   | Emplacement | Type       | Requis | Défaut | Description  |
+  | ----- | ----------- | ---------- | ------ | ------ | ------------ |
+  | `url` | query       | integer ⚠️ | oui    | —      | « Target URL » |
+
+  ## Deux réserves sur la documentation source
+
+  **1. Le type de `url` est donné comme `integer`.** C'est le seul type publié sur cette page,
+  et l'exemple cURL officiel est cohérent avec lui : `?url=0`. Or le même paramètre, de même
+  nature, est typé `string` sur `/linkminer/links`, et la description dit bien « Target URL ».
+  Il s'agit selon toute vraisemblance d'une erreur de la doc. La collection envoie une
+  **chaîne** (`{{targetUrl}}`) parce que c'est la seule valeur qui puisse fonctionner — c'est
+  une déduction, signalée comme telle, pas une information documentée.
+
+  **2. L'exemple de réponse ne correspond pas à l'endpoint.** La page affiche exactement le
+  même corps que `/linkminer/links` — `{ url_type, available_links, links[] }` avec un
+  backlink complet « Linux Systems Analyst » — là où on attendrait un objet de métriques
+  agrégées (CF, TF, referring domains, backlinks). Confirmé par extractions répétées : c'est
+  bien ce qu'affiche la doc, pas un artefact de scraping. Le schéma réel de la réponse de cet
+  endpoint est donc **inconnu** ; ne code pas ton client sur l'exemple publié.
+
+  ## Crédits
+
+  « Counts toward your **Backlink rows** limit. Identical requests within 24 hours are reused
+  from cache. » (rapporté verbatim) — les appels répétés à l'identique dans la journée ne
+  recoûtent donc rien.

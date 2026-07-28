@@ -1,0 +1,56 @@
+info:
+  name: Generate AI prompts for brand monitoring
+  type: http
+  seq: 1
+  description: Propose des prompts de suivi et un résumé de perception pour une marque.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/aiwatcher/prompts/generate"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "brand": "Mangools",
+        "domain": "mangools.com",
+        "location_id": 2840,
+        "platform_id": 1
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Generate AI prompts for brand monitoring
+
+  `POST /aiwatcher/prompts/generate`
+
+  Génère des prompts de suivi suggérés et un résumé de perception de marque. Pensé pour
+  l'onboarding d'un monitor : l'utilisateur n'a pas à imaginer ses prompts lui-même.
+
+  Réponse : `{ "prompts": ["…"], "perception": "…" }` — réinjecte ces prompts dans
+  `POST /aiwatcher/monitor`.
+
+  ## Corps de la requête
+
+  | Champ         | Type   | Requis | Description                  |
+  | ------------- | ------ | ------ | ---------------------------- |
+  | `brand`       | string | oui    | Nom de la marque à analyser  |
+  | `domain`      | string | oui    | Domaine de la marque         |
+  | `location_id` | number | oui    | Localisation                 |
+  | `platform_id` | number | oui    | `1` = desktop, `2` = mobile  |
+  | `language_id` | number | non    | Langue                       |
+
+  ## Codes de statut documentés
+
+  `200`. Les autres ne sont pas publiés pour cet endpoint.

@@ -1,0 +1,89 @@
+info:
+  name: Create new report
+  type: http
+  seq: 2
+  description: Configure un rapport email planifié ou une alerte de changement de position.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "emails": [
+          "seo@example.com"
+        ],
+        "name": "Rapport hebdomadaire",
+        "type": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create new report
+
+  `POST /serpwatcher/trackings/{tracking_id}/reports`
+
+  Configure un nouveau rapport email planifié, ou une alerte de changement de position, sur un
+  tracking.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+
+  ## Corps
+
+  | Champ      | Type            | Requis | Description                                          |
+  | ---------- | --------------- | ------ | ---------------------------------------------------- |
+  | `name`     | string          | oui    | Nom lisible du rapport                               |
+  | `type`     | number          | oui    | Type de rapport : hebdomadaire, mensuel ou alerte    |
+  | `emails`   | array\<string\> | oui    | Destinataires, tableau **non vide**                  |
+  | `triggers` | array           | non    | Types de déclencheurs, pour les rapports d'alerte    |
+
+  ## ⚠️ Deux énumérations manquantes
+
+  - **`type`** : la documentation dit que le champ distingue *weekly*, *monthly* et
+    *rank-change alert*, mais **ne publie aucune correspondance numérique**. La valeur `0` de
+    l'exemple ci-contre est celle de l'exemple officiel de Mangools — c'est un
+    placeholder Swagger, **pas une valeur dont la sémantique est confirmée**. Appelle
+    `Get all reports` sur un tracking existant pour lire les valeurs réellement utilisées.
+  - **`triggers`** : décrit comme un « tableau optionnel de types de déclencheurs pour les
+    rapports d'alerte de changement de position », sans énumération ni même type d'élément.
+    Le champ est absent du corps de cette requête faute de valeur d'exemple documentée.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "type": "string",
+    "emails": "string",
+    "name": "string",
+    "triggers": "string",
+    "created_at": "string"
+  }
+  ```
+
+  Reporte l'identifiant du rapport créé dans `{{reportId}}` pour `Update report` et
+  `Remove report`. Noter que **le schéma de réponse publié ne contient aucun champ
+  d'identifiant** — son nom exact n'est pas documenté.

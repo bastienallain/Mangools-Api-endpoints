@@ -1,0 +1,47 @@
+info:
+  name: Tags
+  type: folder
+  seq: 5
+  description: Étiquettes colorées pour organiser les mots-clés suivis et filtrer les statistiques.
+
+docs: |-
+  Les *tags* sont des étiquettes colorées (`name` + `color`) utilisées pour organiser les
+  mots-clés suivis et filtrer les statistiques de positionnement.
+
+  ## Portée
+
+  | Requête | Portée |
+  | ------- | ------ |
+  | `Get all tags` | Tous les tags du compte, toutes trackings confondues |
+  | `Get all tags for tracking` | Tags d'un seul tracking |
+
+  Un tag se crée sur un tracking, puis s'attache aux mots-clés suivis via
+  `Assign tracking with tag`. `assign` fusionne avec les assignations existantes (pas de
+  doublon) ; `unassign` ignore silencieusement les tags non assignés.
+
+  ## ⚠️ `tag_id` change d'emplacement selon le verbe
+
+  C'est l'incohérence de design la plus visible de l'API SERPWatcher :
+
+  | Requête | Path | Emplacement de `tag_id` |
+  | ------- | ---- | ----------------------- |
+  | `Deletes tag from tracking` | `DELETE /serpwatcher/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+  | `Updates tag` | `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+
+  Ce n'est pas une divergence entre la table d'index et les pages de détail : l'index affiche
+  bien `/tags` sans `{tag_id}` pour le DELETE, et l'exemple cURL confirme `?tag_id=string`.
+  Les deux requêtes de cette collection respectent donc chacune sa forme documentée.
+
+  ## ⚠️ Codes de succès incohérents dans ce dossier
+
+  | Requête | Code documenté | Commentaire |
+  | ------- | -------------- | ----------- |
+  | `Create new tag for tracking` | **201** | Seule création de toute la collection en 201 ; toutes les autres (tracking, keyword, report, annotation) sont en 200 |
+  | `Deletes tag from tracking` | **200** | Avec le corps de l'objet Tag supprimé — alors que les autres suppressions de la collection sont en 204 |
+  | `Updates tag` | **204** | La documentation annonce 204 mais publie *aussi* un corps de réponse JSON, ce qui est contradictoire |
+  | `Assign tracking with tag` | **204** | Sans corps |
+  | `Unassign tag from tracking` | **200** | Avec le corps `{}` — incohérent avec son jumeau `assign` |
+
+  Les assertions de chaque requête reprennent le code **documenté pour cet endpoint précis**,
+  sans tentative d'uniformisation. Si l'un d'eux ne passe pas à l'exécution, c'est la
+  documentation Mangools qui est en cause, pas la collection.

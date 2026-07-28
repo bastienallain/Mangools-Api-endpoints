@@ -1,0 +1,69 @@
+info:
+  name: Create AI monitoring for a brand
+  type: http
+  seq: 2
+  description: Crée un monitor de marque. Réponse 201 avec l'_id du monitor.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/aiwatcher/monitor"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "brand": "Mangools",
+        "domain": "mangools.com",
+        "location_id": 2840,
+        "platform_id": 1,
+        "models": [1],
+        "prompts": [
+          "quels sont les meilleurs outils de recherche de mots-clés ?"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create AI monitoring for a brand
+
+  `POST /aiwatcher/monitor`
+
+  Crée un monitor : un suivi qui mesure à quelle fréquence une marque est mentionnée et citée
+  par les moteurs de réponse IA.
+
+  Retourne **201** avec `{ "_id": "…" }` — reporte cet identifiant dans la variable
+  d'environnement `{{monitorId}}`.
+
+  ## Corps de la requête
+
+  | Champ         | Type          | Requis | Description                              |
+  | ------------- | ------------- | ------ | ---------------------------------------- |
+  | `brand`       | string        | oui    | Nom de la marque à suivre                |
+  | `domain`      | string        | oui    | Domaine de la marque                     |
+  | `location_id` | number        | oui    | Localisation du suivi                    |
+  | `platform_id` | number        | oui    | `1` = desktop, `2` = mobile              |
+  | `models`      | array         | oui    | Modèles IA à interroger                  |
+  | `prompts`     | array\<string\> | oui  | Prompts de suivi                         |
+  | `language_id` | number        | non    | Langue                                   |
+
+  Récupère les `id` de modèles via `GET /aiwatcher/models` et le `location_id` via
+  `GET /mangools/locations`.
+
+  ## Réserve sur le type de `models`
+
+  Mangools documente le corps avec `"models": ["string"]`, mais les réponses de
+  `GET /aiwatcher/monitors` et `GET /aiwatcher/monitor/{id}` renvoient `"models": [0]` —
+  des entiers, cohérents avec les `id` numériques de `GET /aiwatcher/models`. La doc se
+  contredit ; cette requête envoie des **entiers**, l'hypothèse la plus plausible. Si l'API
+  répond `422`, essaie les identifiants sous forme de chaînes.

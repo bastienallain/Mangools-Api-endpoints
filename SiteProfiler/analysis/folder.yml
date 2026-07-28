@@ -1,0 +1,12 @@
+info:
+  name: Analysis
+  type: folder
+  seq: 2
+  description: Audience, backlinks, top content et concurrents — nécessitent un overview récent.
+
+docs: |-
+  ⚠️ **Ces quatre endpoints exigent un appel préalable à `Get URL metrics overview` sur la
+  même URL, dans les 24 h qui précèdent.** Sans ça, ils répondent `429 Not in history` — un
+  429 qui signale un prérequis manquant, pas un dépassement de rate limit.
+
+  Tous prennent le même paramètre `url`, câblé sur la variable d'environnement `{{targetUrl}}`.

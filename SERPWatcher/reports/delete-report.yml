@@ -1,0 +1,53 @@
+info:
+  name: Remove report
+  type: http
+  seq: 4
+  description: ⚠️ Destructif — supprime un rapport email planifié d'un tracking. Réponse 204.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports/:report_id"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: report_id
+      value: "{{reportId}}"
+      type: path
+      description: ID du rapport à supprimer. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # ⚠️ Remove report
+
+  `DELETE /serpwatcher/trackings/{tracking_id}/reports/{report_id}`
+
+  **Requête destructrice.** Supprime un rapport email planifié d'un tracking. Retourne
+  **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description                |
+  | ------------- | ----------- | ------ | ------ | -------------------------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID                |
+  | `report_id`   | path        | string | oui    | ID du rapport à supprimer  |
+
+  Aucun paramètre de query, aucun corps.
+
+  ## Réserve
+
+  Contrairement aux suppressions de tracking et de mots-clés suivis, **aucun soft-delete ni
+  endpoint de restauration n'est mentionné** pour les rapports. Rien ne dit non plus si la
+  suppression est réversible. À traiter comme définitive.
+
+  La documentation ne publie aucun code d'erreur spécifique pour cet endpoint.

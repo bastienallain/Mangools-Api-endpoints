@@ -1,0 +1,15 @@
+info:
+  name: Prompts
+  type: folder
+  seq: 3
+  description: Génération, ajout, consultation et suppression des prompts de suivi.
+
+docs: |-
+  Les *prompts* sont les questions posées aux moteurs de réponse IA pour mesurer si la marque
+  y est mentionnée et citée.
+
+  `Generate AI prompts` en propose automatiquement à partir de la marque et du domaine — utile
+  à l'onboarding, pour éviter d'avoir à les écrire soi-même.
+
+  ⚠️ `Delete prompts` supprime réellement des prompts, en masse et à travers plusieurs
+  monitors.

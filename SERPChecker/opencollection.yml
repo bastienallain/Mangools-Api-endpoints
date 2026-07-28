@@ -1,0 +1,66 @@
+info:
+  name: Mangools SERPChecker API
+  summary: Analyse détaillée des SERP — résultats organiques et payants, métriques par URL, snapshots.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools SERPChecker API
+
+  Collection couvrant les 7 endpoints documentés sur <https://apidocs.mangools.com/serpchecker/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## Endpoints
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `GET /serpchecker/serps` | SERP complète : organique, payant, ~50 métriques SEO par URL, SERP features |
+  | `GET /serpchecker/serps/reset` | Même chose, en forçant un reparsing de la SERP |
+  | `GET /serpchecker/serps/{serp_id}/snapshot` | URL de l'image de snapshot d'une SERP déjà analysée |
+  | `GET /serpchecker/url-metrics` | DA/PA Moz et CF/TF Majestic pour une URL isolée |
+  | `GET /serpchecker/requests` | Historique des recherches SERP récentes |
+  | `GET /mangools/locations` | Recherche de `location_id` par nom |
+  | `GET /mangools/locations/{location}` | Résolution d'un `location_id` |
+
+  ## Deux paths que la documentation Mangools donne faux
+
+  Sa table d'index attribue deux endpoints aux mauvais produits. Les pages de détail et leurs
+  exemples cURL font foi, et c'est ce que cette collection utilise :
+
+  | Endpoint | Path dans l'index | Path réel |
+  | -------- | ----------------- | --------- |
+  | Get latest requests | `/siteprofiler/requests` | `/serpchecker/requests` |
+  | Get url-metrics for url | `/linkminer/url-metrics` | `/serpchecker/url-metrics` |
+
+  ## Crédits
+
+  Seul `/serpchecker/url-metrics` documente un décompte : quota **Keyword lookups**, requêtes
+  identiques servies depuis le cache pendant 24 h. Les six autres pages ne mentionnent aucun
+  quota — ce qui, pour des lookups SERP, est probablement une omission de la doc plutôt qu'une
+  gratuité réelle. Vérifie ta consommation avec `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

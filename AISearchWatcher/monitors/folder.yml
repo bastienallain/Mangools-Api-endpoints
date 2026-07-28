@@ -1,0 +1,18 @@
+info:
+  name: Monitors
+  type: folder
+  seq: 2
+  description: Création, consultation, réglages et suppression des monitors de marque.
+
+docs: |-
+  Un *monitor* est un suivi de marque : une marque, un domaine, une localisation, une liste de
+  modèles IA et une liste de prompts. Il mesure à quelle fréquence la marque est mentionnée et
+  citée par les moteurs de réponse IA.
+
+  Récupère d'abord les `id` des modèles via `Get available AI models` et le `location_id` via
+  `Get list of all locations` (dossier « Reference »).
+
+  Après création, reporte l'`_id` retourné dans la variable d'environnement `{{monitorId}}` :
+  toutes les autres requêtes de ce dossier s'en servent.
+
+  ⚠️ `Delete AI monitoring` supprime réellement le monitor.

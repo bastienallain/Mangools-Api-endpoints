@@ -1,0 +1,55 @@
+info:
+  name: See favorite links (toutes les listes)
+  type: http
+  seq: 2
+  description: Toutes les listes de liens favoris du compte, triées par dernière mise à jour.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/favorites"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # See favorite links
+
+  `GET /linkminer/favorites`
+
+  Récupère toutes les listes de liens favoris enregistrées sur le compte, triées par dernière
+  mise à jour. Une liste est un regroupement **par cible** des backlinks que tu as marqués
+  d'une étoile sur les résultats de `/linkminer/links` ; chaque entrée porte son domaine
+  cible, son ID et un timestamp (résumé rapporté par le scraping, formulation possiblement
+  paraphrasée).
+
+  ## Paramètres
+
+  Aucun — ni path, ni query. « No request body required. »
+
+  ## Réserve sur la documentation source
+
+  La description annonce des **métadonnées de listes** (cible, ID, timestamp), mais l'exemple
+  de réponse publié est le corps `{ url_type, available_links, links[] }` de
+  `/linkminer/links`, c'est-à-dire une liste de backlinks bruts. L'écart est **interne à la
+  page elle-même** et a été confirmé par extraction stricte répétée. Le champ qui contient
+  l'ID de liste — celui qu'attendent `GET /linkminer/favorites/{link_id}` et
+  `DELETE /linkminer/favorites/{list_id}` — n'est donc **pas identifiable depuis la doc** :
+  il faut appeler l'endpoint pour le découvrir, puis le reporter dans `{{listId}}`.
+
+  ## Titre dupliqué dans l'index
+
+  La table d'index de Mangools affiche deux lignes intitulées **« See favorite links »**, l'une
+  pour `/linkminer/favorites` et l'autre pour `/linkminer/favorites/{link_id}`, sans distinguer
+  la liste globale du détail. Les noms de cette collection ont été désambiguïsés (« toutes les
+  listes » / « détail d'une liste ») ; les paths, eux, sont ceux de la doc.
+
+  ## Crédits
+
+  Non documenté.

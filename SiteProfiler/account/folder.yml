@@ -1,0 +1,9 @@
+info:
+  name: Account
+  type: folder
+  seq: 3
+  description: Historique des analyses SiteProfiler du compte.
+
+docs: |-
+  Introspection du compte. Sans prérequis d'appel préalable, contrairement au dossier
+  « Analysis ».

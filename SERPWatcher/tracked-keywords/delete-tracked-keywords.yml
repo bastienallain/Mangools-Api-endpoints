@@ -1,0 +1,97 @@
+info:
+  name: Remove keyword from tracking
+  type: http
+  seq: 4
+  description: >-
+    ⚠️ Destructif — retire un ou plusieurs mots-clés suivis d'un tracking. Soft-delete
+    documenté. Réponse 200.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "tracked_keyword_ids": [
+          "{{trackedKeywordId}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # ⚠️ Remove keyword from tracking
+
+  `DELETE /serpwatcher/trackings/{tracking_id}/tracked-keywords`
+
+  **Requête destructrice.** Retire un ou plusieurs mots-clés suivis d'un tracking. Les
+  statistiques du tracking sont marquées pour recalcul.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description    |
+  | ------------- | ----------- | ------ | ------ | -------------- |
+  | `tracking_id` | path        | string | oui    | ID du tracking |
+
+  ## Corps
+
+  | Champ                 | Type            | Requis | Contrainte             |
+  | --------------------- | --------------- | ------ | ---------------------- |
+  | `tracked_keyword_ids` | array\<string\> | oui    | Tableau **non vide**   |
+
+  > Le nom du champ et la contrainte « non-empty array » viennent de la **description en
+  > prose** : la documentation ne publie pas de table de schéma pour ce corps, et son exemple
+  > cURL n'envoie **aucun corps du tout**. Le corps ci-dessus est donc conforme à ce qui est
+  > écrit, mais n'a pas de schéma formel pour l'appuyer.
+
+  > Noter l'asymétrie de nommage avec l'endpoint jumeau : la création utilise `tag_ids` et
+  > `keywords`, l'assignation de tags utilise `keyword_ids`, et cette suppression utilise
+  > `tracked_keyword_ids`. Trois conventions pour la même notion.
+
+  ## Réponse
+
+  **`200`** — et non `204` comme les autres suppressions de la collection. Schéma publié :
+
+  ```json
+  {
+    "keyword_id": "string",
+    "tracking_id": "string",
+    "user_id": "string",
+    "kw": "string",
+    "location_id": "string",
+    "platform_id": "string"
+  }
+  ```
+
+  ## Soft-delete
+
+  Les mots-clés **ne sont pas supprimés définitivement** : la documentation indique qu'ils
+  peuvent être ramenés via
+  `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore`.
+
+  ## ⚠️ L'endpoint de restauration n'est pas formellement documenté
+
+  Ce path est cité **en prose sur cette page uniquement**. Il **n'apparaît pas dans la table
+  d'index** de la documentation et n'a pas de page de détail : ni paramètres, ni corps, ni
+  code de succès ne sont publiés. Il existe *probablement*, mais **aucune requête n'a été
+  créée pour lui dans cette collection**, faute de contrat documenté.
+
+  En attendant, `is_with_deleted=true` sur `Get all tracked keywords` permet de relire les
+  mots-clés supprimés — comportement cohérent avec le soft-delete décrit ici.

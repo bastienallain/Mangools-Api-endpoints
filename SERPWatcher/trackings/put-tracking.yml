@@ -1,0 +1,74 @@
+info:
+  name: Ability to change tracking domain, location
+  type: http
+  seq: 6
+  description: Modifie le domaine cible ou la configuration SEO local d'un tracking. Réponse 204.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking à modifier. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "domain": "example.com"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Ability to change tracking domain, location
+
+  `PUT /serpwatcher/trackings/{tracking_id}`
+
+  Modifie le domaine cible d'un tracking, ou sa configuration SEO local — le `place_id` de la
+  fiche Google Business Profile accompagné du nom et de l'adresse de l'établissement.
+
+  **Au moins un champ modifié est requis.** Retourne **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description             |
+  | ------------- | ----------- | ------ | ------ | ----------------------- |
+  | `tracking_id` | path        | string | oui    | ID du tracking à modifier |
+
+  > Le type de `tracking_id` n'est **pas explicitement confirmé** sur cette page ; `string` est
+  > repris des autres endpoints de la famille.
+
+  ## ⚠️ Corps de requête non documenté
+
+  **La documentation ne publie aucun schéma de corps pour cet endpoint**, et son exemple cURL
+  ne montre ni corps ni header. Ce qui suit est tout ce qui est réellement documenté :
+
+  | Champ      | Type   | Statut documentaire                                              |
+  | ---------- | ------ | ---------------------------------------------------------------- |
+  | `domain`   | string | Nom de champ cité en prose dans la description                    |
+  | `place_id` | string | Nom de champ cité en prose (fiche Google Business Profile)         |
+  | nom de l'établissement | ? | Mentionné en prose, **nom de champ jamais publié**    |
+  | adresse    | ?      | Mentionnée en prose, **nom de champ jamais publié**                |
+
+  Le corps de cette requête se limite donc à `domain`, seul champ dont le nom est certain et
+  dont l'usage (« update the target domain ») est explicitement décrit. Aucun nom de champ n'a
+  été inventé pour l'établissement et l'adresse. Pour la configuration SEO local, teste
+  d'abord l'API : le contrat n'est pas publié.
+
+  ## Codes d'erreur
+
+  **`409`** si le triplet domaine / localisation / plateforme visé est déjà utilisé par un
+  autre tracking actif.

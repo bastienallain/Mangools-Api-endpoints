@@ -1,0 +1,75 @@
+info:
+  name: Remove link from favorite list
+  type: http
+  seq: 4
+  description: Supprime une liste de favoris. Statut contradictoire dans la doc — voir docs.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/linkminer/favorites/:list_id"
+  params:
+    - name: list_id
+      value: "{{listId}}"
+      type: path
+      description: >-
+        ID de la liste de favoris à supprimer. Obligatoire. Nommé `list_id` ici et `link_id`
+        sur le GET équivalent.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Remove link from favorite list
+
+  `DELETE /linkminer/favorites/{list_id}`
+
+  « Delete a favorite-link list from your account. Does not affect the underlying backlinks
+  returned by `/linkminer/links`. Returns HTTP 204. » (verbatim)
+
+  Malgré son titre, l'opération porte sur une **liste entière**, pas sur un lien isolé : pour
+  retirer un backlink d'un favori, c'est `PATCH /linkminer/favorite-links/{link_id}` avec
+  `{"favorite": false}`.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type       | Requis | Description |
+  | --------- | ----------- | ---------- | ------ | ----------- |
+  | `list_id` | path        | integer ⚠️ | oui    | « list ID » |
+
+  Aucun corps de requête documenté — la collection n'en envoie pas.
+
+  ## Contradiction 204 vs 200 sur le statut de réponse
+
+  La page se contredit elle-même, et les deux versions ont été confirmées par deux extractions
+  strictes indépendantes :
+
+  | Source dans la page | Statut | Corps |
+  | ------------------- | ------ | ----- |
+  | Le texte de description | **204** | implicitement vide |
+  | Le bloc d'exemple de réponse | **200** | `{ url_type, available_links, links[] }` complet |
+
+  Impossible de trancher sans appeler réellement l'API. **L'assertion de cette requête porte
+  sur `200`**, c'est-à-dire sur ce que montre l'exemple. Si ton run échoue avec un 204 reçu,
+  c'est le texte qui avait raison : bascule l'assertion sur `"204"` et signale-le.
+
+  À noter que le corps montré en 200 est, une fois encore, l'exemple de backlink recopié
+  depuis `/linkminer/links` — ce qui n'a aucun sens pour une suppression et affaiblit la
+  crédibilité de la branche « 200 + corps ». Aucune des deux options n'est fiable telle quelle.
+
+  ## Autres réserves
+
+  - Type `integer` sur `list_id` alors que les identifiants réels sont des chaînes
+    hexadécimales — la collection envoie une chaîne (**déduction**).
+  - Nommage `list_id` ici vs `link_id` sur `GET /linkminer/favorites/{link_id}`, pour la même
+    ressource.
+
+  ## Crédits
+
+  Non documenté.

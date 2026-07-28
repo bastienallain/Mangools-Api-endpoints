@@ -1,0 +1,112 @@
+info:
+  name: Mangools SERPWatcher API
+  summary: Suivi de positions — trackings, mots-clés suivis, rapports email, annotations et tags.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools SERPWatcher API
+
+  Collection couvrant les **28 endpoints** documentés sur
+  <https://apidocs.mangools.com/serpwatcher/>.
+
+  SERPWatcher est le rank tracker de Mangools : un *tracking* associe un domaine, une
+  localisation et une plateforme, puis suit quotidiennement la position d'une liste de
+  mots-clés.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  > Plusieurs exemples cURL de la documentation n'affichent pas le header `x-access-token`
+  > alors que l'authentification est requise partout. C'est une omission de leur doc, pas une
+  > route publique.
+
+  ## Organisation
+
+  | Dossier | Endpoints | Contenu |
+  | ------- | --------- | ------- |
+  | `trackings` | 8 | CRUD des trackings, détail, statistiques, création en masse |
+  | `tracked-keywords` | 4 | Mots-clés suivis d'un tracking |
+  | `reports` | 4 | Rapports email planifiés et alertes de changement de position |
+  | `annotations` | 3 | Marqueurs datés sur la timeline d'un tracking |
+  | `tags` | 7 | Étiquettes colorées, assignation aux mots-clés suivis |
+  | `locations` | 2 | Résolution des `location_id` (endpoint partagé `/mangools/…`) |
+
+  ## Flux typique
+
+  1. `Get list of all locations` → récupère un `location_id`.
+  2. `Create tracking` → crée le tracking, reporte son id dans `{{trackingId}}`.
+  3. `Get tracking detail and its keywords` puis `Get detail of tracking (stats)` → lis les
+     positions et les statistiques agrégées.
+  4. `Create new tag for tracking` puis `Assign tracking with tag` → organise les mots-clés.
+
+  Les variables `{{trackingId}}`, `{{trackedKeywordId}}`, `{{reportId}}`, `{{annotationId}}`
+  et `{{tagId}}` de l'environnement **Mangools** servent de porte-greffe entre les requêtes.
+
+  ## ⚠️ Requêtes destructrices
+
+  Cinq requêtes suppriment des données du compte : `Remove tracking`,
+  `Remove keyword from tracking`, `Remove report`, `Remove annotation` et
+  `Deletes tag from tracking`. Ne lance pas la collection entière avec `bru run` sans y penser.
+
+  Les deux premières sont documentées comme des **soft-deletes** — voir plus bas.
+
+  ## Écarts et réserves sur la documentation
+
+  Contrairement à KWFinder, **aucun écart de path** n'a été relevé entre la table d'index
+  Mangools et les pages de détail : les 28 paths concordent. En revanche :
+
+  - **`tag_id` change d'emplacement selon le verbe.** Sur
+    `DELETE /serpwatcher/trackings/{tracking_id}/tags` c'est un **query param**
+    (`?tag_id=…`) ; sur `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}` c'est un
+    **path param**. Incohérence de design de l'API, pas d'erreur de doc — chaque requête de
+    cette collection respecte la forme documentée pour son endpoint.
+  - **Codes de succès hétérogènes entre endpoints jumeaux.** La création de tag est
+    documentée en `201` alors que toutes les autres créations (tracking, keyword, report,
+    annotation) sont en `200`. `tags/assign` est documenté en `204` alors que son jumeau
+    `tags/unassign` est documenté en `200` avec le corps `{}`. Les assertions de cette
+    collection reprennent le code documenté endpoint par endpoint, sans uniformisation.
+  - **Deux endpoints de restauration mentionnés en prose mais absents de la table d'index** :
+    `POST /serpwatcher/trackings/{tracking_id}/restore` et
+    `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore`. Ils ne sont pas
+    formellement documentés (ni paramètres, ni réponse, ni code de statut) : **aucune requête
+    n'a été créée pour eux**. Voir les `docs` des dossiers `trackings` et `tracked-keywords`.
+  - **Deux réponses `200` non publiées verbatim** : `GET /serpwatcher/trackings/{tracking_id}/detail`
+    et `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords/{tracked_keyword_id}`. La
+    documentation les décrit en prose sans reproduire le JSON. Cette collection ne fabrique
+    pas de schéma de remplacement.
+  - **Corps de `PUT /serpwatcher/trackings/{tracking_id}` non publié.** Seuls les noms de
+    champs `domain` et `place_id` apparaissent, en prose.
+  - **`/mangools/locations` est dans le namespace `mangools`, pas `serpwatcher`.** C'est
+    voulu : l'endpoint est partagé entre KWFinder, SERPChecker, SERPWatcher et
+    AI Search Watcher.
+
+  ## Crédits
+
+  **Aucune des 28 pages ne documente de décompte de crédits ni de quota.** Aucune mention du
+  type « counted towards your X limit » n'apparaît sur le produit SERPWatcher. Absence de
+  mention ne vaut pas gratuité garantie : vérifie ta consommation avec `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `403` permissions insuffisantes
+  · `404` ressource introuvable · `409` conflit (doublon domaine/localisation/plateforme)
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

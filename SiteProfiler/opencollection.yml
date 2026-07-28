@@ -1,0 +1,67 @@
+info:
+  name: Mangools SiteProfiler API
+  summary: Intelligence SEO au niveau domaine — autorité, audience, backlinks, top content, concurrents.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools SiteProfiler API
+
+  Collection couvrant les 6 endpoints documentés sur <https://apidocs.mangools.com/siteprofiler/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## ⚠️ Ordre d'appel obligatoire
+
+  **Lance toujours `Get URL metrics overview` en premier** pour l'URL qui t'intéresse.
+
+  Les quatre endpoints du dossier « Analysis » (audience, backlink profile, top content,
+  competitors) exigent un appel `overview` sur **la même URL dans les 24 h qui précèdent**.
+  Sans ça, ils répondent `429 Not in history` — un 429 qui ne signale donc pas un rate limit
+  mais un prérequis manquant.
+
+  `Get latest used requests` n'a pas cette contrainte.
+
+  ## Endpoints
+
+  Tous sont des `GET` et prennent un unique paramètre `url` (URL, domaine ou sous-domaine).
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `/siteprofiler/overview` | Domain/Page Authority, Citation & Trust Flow, TopRank et historique |
+  | `/siteprofiler/audience` | Métriques d'audience |
+  | `/siteprofiler/backlink-profile` | Profil de backlinks, domaines référents, ancres |
+  | `/siteprofiler/top-content` | Pages les plus performantes |
+  | `/siteprofiler/competitors` | Domaines concurrents |
+  | `/siteprofiler/requests` | Historique des analyses des 30 derniers jours |
+
+  ## Crédits
+
+  Aucune page de la doc SiteProfiler ne documente de décompte de crédits. Le compte expose
+  bien un quota `sp-overview` (visible via `GET /kwfinder/limits`), vraisemblablement associé
+  à `overview` — mais Mangools ne le confirme nulle part.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit **ou** prérequis `overview` manquant · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

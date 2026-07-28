@@ -1,0 +1,22 @@
+info:
+  name: Favorites
+  type: folder
+  seq: 2
+  description: Backlinks mis en favori et listes de favoris du compte.
+
+docs: |-
+  Deux ressources distinctes que la documentation Mangools nomme presque pareil :
+
+  - un **backlink favori**, marqué via `PATCH /linkminer/favorite-links/{link_id}` — le
+    `link_id` est le `_id` d'un lien de `GET /linkminer/links` (variable `{{linkId}}`) ;
+  - une **liste de favoris**, c'est-à-dire le regroupement par cible des backlinks marqués,
+    manipulée via `GET /linkminer/favorites`, `GET /linkminer/favorites/{link_id}` et
+    `DELETE /linkminer/favorites/{list_id}` (variable `{{listId}}`).
+
+  Le path param de la liste s'appelle `link_id` au GET et `list_id` au DELETE, pour la même
+  ressource. Incohérence de la doc source, reproduite telle quelle ici : les noms de `params`
+  suivent la page de chaque endpoint.
+
+  Les trois endpoints de lecture publient tous le même exemple de réponse que
+  `GET /linkminer/links` (une liste de backlinks bruts), y compris là où la description
+  annonce autre chose. Détail dans le bloc `docs` de chaque requête.

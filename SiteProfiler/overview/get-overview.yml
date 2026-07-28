@@ -1,0 +1,52 @@
+info:
+  name: Get URL metrics overview
+  type: http
+  seq: 1
+  description: Autorité, Citation/Trust Flow et TopRank d'une URL, avec historique.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/overview?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get URL metrics overview
+
+  `GET /siteprofiler/overview`
+
+  Métriques détaillées pour une URL, un domaine ou un sous-domaine : Domain Authority et Page
+  Authority (Moz), Citation Flow et Trust Flow (Majestic), classements TopRank avec historique
+  (depuis 2016 quand la donnée existe), IPs référentes et partages Facebook avec leur
+  historique.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description                  |
+  | ----- | ------ | ------ | ---------------------------- |
+  | `url` | string | oui    | URL / domaine / sous-domaine |
+
+  ## Rôle dans la collection
+
+  **À appeler en premier.** Les endpoints `audience`, `backlink-profile`, `top-content` et
+  `competitors` exigent un appel `overview` sur la même URL dans les 24 h précédentes, sinon
+  ils répondent `429 Not in history`.
+
+  ## Crédits
+
+  Non documenté sur la page. Le compte expose un quota `sp-overview` (via
+  `GET /kwfinder/limits`) qui correspond vraisemblablement à cet endpoint — Mangools ne le
+  confirme nulle part.

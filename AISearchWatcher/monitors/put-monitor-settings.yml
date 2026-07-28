@@ -1,0 +1,67 @@
+info:
+  name: Update monitor settings
+  type: http
+  seq: 5
+  description: Mise à jour partielle de la configuration d'un monitor.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/aiwatcher/monitor/:id/settings"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{monitorId}}"
+      type: path
+      description: ID du monitor. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "location_id": 2840,
+        "platform_id": 1
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Update monitor settings
+
+  `PUT /aiwatcher/monitor/{id}/settings`
+
+  Met à jour la configuration d'un monitor. **Seuls les champs présents dans le corps sont
+  modifiés** — c'est une mise à jour partielle malgré le verbe `PUT`.
+
+  Réponse : `{ "_id": "…" }`.
+
+  ## Corps de la requête
+
+  Tous les champs sont optionnels :
+
+  | Champ         | Type    | Description                  |
+  | ------------- | ------- | ---------------------------- |
+  | `location_id` | number  | Localisation                 |
+  | `platform_id` | number  | `1` = desktop, `2` = mobile  |
+  | `models`      | array   | Liste des modèles IA         |
+  | `language_id` | number  | Langue                       |
+
+  ## Réserve sur la documentation
+
+  La description annonce qu'on peut aussi changer `brand`, `domain` et `reports_active`, mais
+  ces trois champs **n'apparaissent pas** dans le schéma de corps publié. Ils sont donc
+  absents du corps pré-rempli ci-dessus ; ajoute-les à tes risques si tu en as besoin.
+
+  L'exemple cURL officiel envoie d'ailleurs un corps vide (`{}`).
+
+  ## Codes de statut documentés
+
+  `200`, `404`, `422`, `500`.

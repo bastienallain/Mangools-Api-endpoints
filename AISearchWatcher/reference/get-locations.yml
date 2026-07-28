@@ -1,0 +1,44 @@
+info:
+  name: Get list of all locations
+  type: http
+  seq: 2
+  description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+
+http:
+  method: GET
+  url: "{{baseUrl}}/mangools/locations?query=New%20York"
+  params:
+    - name: query
+      value: New York
+      type: query
+      description: Nom de la localisation recherchée. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of all locations
+
+  `GET /mangools/locations`
+
+  Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou
+  ville. Retourne jusqu'à **100 localisations actives** correspondantes, triées par type puis
+  par nom.
+
+  Le champ `_id` fournit le `location_id` attendu à la création d'un monitor.
+
+  ## Paramètres
+
+  | Nom     | Type   | Requis | Description                         |
+  | ------- | ------ | ------ | ----------------------------------- |
+  | `query` | string | oui    | Nom du lieu (pays / région / ville) |
+
+  > Le champ `_id` est retourné tantôt comme chaîne (`"21167"`), tantôt comme entier
+  > (`1023191`) dans l'exemple officiel de Mangools. Prévois les deux côté client.

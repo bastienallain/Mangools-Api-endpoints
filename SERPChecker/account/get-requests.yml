@@ -1,0 +1,52 @@
+info:
+  name: Get latest requests
+  type: http
+  seq: 1
+  description: Historique des recherches SERP récentes du compte.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpchecker/requests?limit=25"
+  params:
+    - name: limit
+      value: "25"
+      type: query
+      description: Nombre de résultats, max 25. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get latest requests
+
+  `GET /serpchecker/requests`
+
+  Historique des recherches SERP récentes effectuées via `GET /serpchecker/serps`. Chaque
+  entrée porte le mot-clé interrogé et sa localisation — de quoi reconstruire un panneau
+  « recherches récentes » côté client.
+
+  ## Paramètres
+
+  | Nom     | Type    | Requis | Contrainte | Description         |
+  | ------- | ------- | ------ | ---------- | ------------------- |
+  | `limit` | integer | oui    | max `25`   | Nombre de résultats |
+
+  ## Path corrigé
+
+  La table d'index de la doc Mangools attribue cet endpoint à `/siteprofiler/requests`.
+  C'est faux : sa page de détail et son exemple cURL montrent `/serpchecker/requests`, et
+  c'est ce que cette requête utilise. SiteProfiler possède par ailleurs son propre
+  `/siteprofiler/requests`, distinct.
+
+  ## Réserve sur la réponse documentée
+
+  Mangools documente la réponse comme un **objet unique** (`{_id, owner, url, created_at}`)
+  alors que la description parle d'un historique, donc de plusieurs entrées. La doc ne
+  tranche pas ; prévois les deux côté client.

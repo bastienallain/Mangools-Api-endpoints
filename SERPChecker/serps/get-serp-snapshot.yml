@@ -1,0 +1,49 @@
+info:
+  name: Get SERP snapshot image url
+  type: http
+  seq: 3
+  description: URL de l'image de snapshot d'une SERP déjà analysée.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpchecker/serps/:serp_id/snapshot"
+  params:
+    - name: serp_id
+      value: "{{serpId}}"
+      type: path
+      description: Identifiant de la SERP, issu du champ _id de GET /serpchecker/serps.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get SERP snapshot image url
+
+  `GET /serpchecker/serps/{serp_id}/snapshot`
+
+  Retourne l'URL d'une image de snapshot pour une SERP déjà analysée. L'image est rendue à
+  partir des données SERP stockées.
+
+  Réponse : `{ "image": "..." }`.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type   | Requis | Description             |
+  | --------- | ----------- | ------ | ------ | ----------------------- |
+  | `serp_id` | path        | string | oui    | Identifiant de la SERP  |
+
+  ## Prérequis
+
+  Exige un appel préalable à `GET /serpchecker/serps` ayant produit le `serp_id`. Copie le
+  champ `_id` de sa réponse dans la variable d'environnement `{{serpId}}`.
+
+  ## Erreurs
+
+  **404 Not Found** si le `serp_id` est introuvable.

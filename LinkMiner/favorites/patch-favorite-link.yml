@@ -1,0 +1,81 @@
+info:
+  name: Set favorite link
+  type: http
+  seq: 1
+  description: Marque ou démarque un backlink comme favori.
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/linkminer/favorite-links/:link_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: link_id
+      value: "{{linkId}}"
+      type: path
+      description: >-
+        `_id` d'un lien retourné par GET /linkminer/links. Obligatoire. Documenté comme
+        `integer`, mais les `_id` réels sont des chaînes hexadécimales.
+  body:
+    type: json
+    data: |-
+      {
+        "favorite": true
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Set favorite link
+
+  `PATCH /linkminer/favorite-links/{link_id}`
+
+  Marque — ou démarque, avec `favorite: false` — un backlink comme favori. La doc précise :
+  « The `link_id` is the `_id` of a link returned by `/linkminer/links`. » (verbatim)
+
+  ## Paramètres
+
+  | Nom        | Emplacement | Type       | Requis    | Description                          |
+  | ---------- | ----------- | ---------- | --------- | ------------------------------------ |
+  | `link_id`  | path        | integer ⚠️ | oui       | ID du lien                           |
+  | `favorite` | body        | boolean    | **non** ⚠️ | `true` pour ajouter, `false` pour retirer |
+
+  Le corps ci-dessus est **documenté** : il vient de l'exemple cURL officiel
+  (`-d '{"favorite": true}'`), il n'est pas déduit.
+
+  ## Trois réserves sur la documentation source
+
+  **1. Type de `link_id` incohérent.** La table le donne `integer` et l'exemple cURL appelle
+  `/favorite-links/0`, mais la description du même endpoint dit que c'est le `_id` d'un lien
+  de `/linkminer/links` — et cet `_id`, dans l'exemple de réponse de cette page même, vaut
+  `"c1030729bd419e238a1e50351361fa56"`, une chaîne hexadécimale. La collection envoie donc
+  une chaîne (`{{linkId}}`) : **déduction**, pas information documentée.
+
+  **2. `favorite` est marqué non requis.** Comme c'est le seul champ du corps et qu'il porte
+  toute la sémantique de l'appel, l'omettre ne laisse aucune action à effectuer. Le
+  comportement par défaut sans ce champ n'est pas documenté.
+
+  **3. L'exemple de réponse ne correspond pas à un PATCH de favori.** La page affiche un
+  statut 200 avec le corps `{ url_type, available_links, links[] }` de `/linkminer/links`.
+  Confirmé par deux extractions indépendantes : c'est bien ce qui est publié. L'assertion de
+  cette requête suit ce statut 200 ; la forme réelle du corps reste inconnue.
+
+  ## Prérequis
+
+  « Call that endpoint first for the relevant target URL; unknown `link_id` values are
+  silently ignored and the endpoint returns `null`. » (verbatim) — appelle donc
+  `GET /linkminer/links` sur la cible avant, et méfie-toi : un `link_id` inexistant
+  **n'échoue pas**, il renvoie `null` en silence.
+
+  ## Crédits
+
+  Non documenté.

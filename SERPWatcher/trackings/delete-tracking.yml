@@ -1,0 +1,60 @@
+info:
+  name: Remove tracking
+  type: http
+  seq: 7
+  description: >-
+    ⚠️ Destructif — supprime un tracking, tous ses mots-clés suivis et ses rapports email.
+    Soft-delete documenté. Réponse 204.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking à supprimer. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # ⚠️ Remove tracking
+
+  `DELETE /serpwatcher/trackings/{tracking_id}`
+
+  **Requête destructrice.** Supprime une campagne de suivi **avec tous ses mots-clés suivis et
+  tous ses rapports email**. Retourne **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description                |
+  | ------------- | ----------- | ------ | ------ | -------------------------- |
+  | `tracking_id` | path        | string | oui    | ID du tracking à supprimer |
+
+  Aucun paramètre de query, aucun corps.
+
+  ## Soft-delete
+
+  La documentation précise que le tracking **n'est pas supprimé définitivement** et peut être
+  ramené via `POST /serpwatcher/trackings/{tracking_id}/restore`.
+
+  ## ⚠️ L'endpoint de restauration n'est pas formellement documenté
+
+  `POST /serpwatcher/trackings/{tracking_id}/restore` est cité **en prose sur cette page
+  seulement** : il **n'apparaît pas dans la table d'index** de la documentation et n'a aucune
+  page de détail. Ni ses paramètres, ni son corps, ni son code de succès ne sont publiés.
+
+  Il existe donc *probablement*, mais **aucune requête n'a été créée pour lui dans cette
+  collection** — le faire reviendrait à inventer un contrat d'API. Si la restauration te
+  concerne, teste-la manuellement avant de compter dessus.
+
+  Corollaire pratique : `is_with_deleted=true` sur `Get all trackings` permet de retrouver les
+  trackings supprimés, ce qui est cohérent avec le soft-delete décrit ici.

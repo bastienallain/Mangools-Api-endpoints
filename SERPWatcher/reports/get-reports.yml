@@ -1,0 +1,66 @@
+info:
+  name: Get all reports
+  type: http
+  seq: 1
+  description: Liste les rapports email planifiés d'un tracking, le plus récent d'abord.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all reports
+
+  `GET /serpwatcher/trackings/{tracking_id}/reports`
+
+  Retourne tous les rapports email planifiés configurés sur un tracking — hebdomadaires,
+  mensuels et alertes de changement de position — **triés par date de création décroissante**.
+  Chaque rapport porte son type, son nom et la liste des adresses destinataires.
+
+  Un tracking fraîchement créé en possède déjà : les rapports hebdomadaire et mensuel par
+  défaut sont générés automatiquement à la création.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description    |
+  | ------------- | ----------- | ------ | ------ | -------------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID    |
+
+  Aucun paramètre de query documenté, aucun corps.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "type": "string",
+    "emails": "string",
+    "name": "string",
+    "triggers": "string",
+    "created_at": "string"
+  }
+  ```
+
+  > Deux réserves sur ce schéma. D'une part c'est un **objet unique** pour un endpoint de
+  > liste, comme ailleurs dans cette API. D'autre part les types y sont incohérents avec ceux
+  > de la création : `type` y est un `number` et `emails` un `array<string>`, alors qu'ils
+  > apparaissent en `string` ici. Le schéma de réponse publié n'est pas fiable sur les types.
+
+  > C'est le seul moyen documenté de découvrir les **valeurs numériques réelles de `type`**,
+  > que la documentation n'énumère nulle part.

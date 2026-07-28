@@ -1,0 +1,63 @@
+info:
+  name: See favorite links (détail d'une liste)
+  type: http
+  seq: 3
+  description: Une liste de favoris et les données complètes de chacun de ses backlinks.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/linkminer/favorites/:link_id"
+  params:
+    - name: link_id
+      value: "{{listId}}"
+      type: path
+      description: >-
+        ID de la liste de favoris. Obligatoire. Nommé `link_id` par la doc alors que la
+        ressource est une liste — le DELETE équivalent l'appelle `list_id`.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # See favorite links (détail d'une liste)
+
+  `GET /linkminer/favorites/{link_id}`
+
+  « Get a single favorite-link list together with the full data of every backlink it
+  contains. » (verbatim)
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type       | Requis | Description |
+  | --------- | ----------- | ---------- | ------ | ----------- |
+  | `link_id` | path        | integer ⚠️ | oui    | « Link ID » |
+
+  ## Trois réserves sur la documentation source
+
+  **1. Nommage incohérent.** Le path param s'appelle ici `link_id`, alors que le DELETE
+  portant sur la même ressource (`DELETE /linkminer/favorites/{list_id}`) l'appelle `list_id`.
+  Les deux noms sont reproduits tels quels dans cette collection — c'est bien la doc source
+  qui diverge, pas la collection. Les deux requêtes pointent vers la même variable
+  d'environnement `{{listId}}`.
+
+  **2. Type `integer` douteux.** Comme ailleurs dans LinkMiner, l'identifiant est typé
+  `integer` et l'exemple cURL appelle `/favorites/0`, alors que les identifiants réels visibles
+  dans les exemples de réponse sont des chaînes hexadécimales. La collection envoie une chaîne
+  — **déduction**, pas information documentée.
+
+  **3. Exemple de réponse recopié.** Le corps publié est, une fois de plus, celui de
+  `/linkminer/links` : `{ url_type, available_links, links[] }`. Confirmé par deux extractions
+  indépendantes. Ici l'incohérence est moins criante que sur les autres pages — la description
+  promet bien « the full data of every backlink it contains » — mais rien n'identifie les
+  métadonnées de la liste elle-même (nom, cible, date) dans l'exemple.
+
+  ## Crédits
+
+  Non documenté.

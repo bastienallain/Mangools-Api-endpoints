@@ -1,0 +1,43 @@
+info:
+  name: Get available AI models
+  type: http
+  seq: 1
+  description: Modèles IA disponibles pour le suivi de marque, avec leur id numérique.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/models"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get available AI models
+
+  `GET /aiwatcher/models`
+
+  Liste des modèles IA disponibles pour le suivi de marque (ChatGPT, Gemini, Claude et
+  autres). Chaque entrée porte son `id` numérique, son chemin complet
+  (`provider/name`), son nom d'affichage et son fournisseur.
+
+  **Utilise les valeurs `id` retournées ici** pour configurer un monitor via
+  `POST /aiwatcher/monitor`.
+
+  Aucun paramètre.
+
+  ## Path
+
+  La doc affiche `/v3/aiwatcher/models` alors que l'URL serveur contient déjà `/v3`. Vérifié
+  en appelant l'API : c'est bien `{{baseUrl}}/aiwatcher/models`, avec un seul `v3` — la forme
+  doublée tombe sur la page nginx par défaut.
+
+  ## Codes de statut documentés
+
+  `200`, `500`.

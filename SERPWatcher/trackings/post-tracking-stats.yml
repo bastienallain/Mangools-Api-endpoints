@@ -1,0 +1,150 @@
+info:
+  name: Get detail of tracking (stats)
+  type: http
+  seq: 5
+  description: Statistiques agrégées et données de position par mot-clé sur une plage de dates.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/stats"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: Identifiant du tracking. Obligatoire.
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: kwIds
+      value: ""
+      type: query
+      description: >-
+        Restreint les statistiques à des mots-clés précis. Optionnel, aucun défaut documenté.
+        Documenté array<string> mais la sérialisation attendue (répétition du paramètre ou
+        liste séparée par des virgules) n'est pas publiée.
+      disabled: true
+    - name: share_token
+      value: ""
+      type: query
+      description: >-
+        Token de partage en lecture seule pour l'accès au dashboard sans identifiants.
+        Optionnel. La doc n'indique pas comment l'obtenir.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get detail of tracking (stats)
+
+  `POST /serpwatcher/trackings/{tracking_id}/stats`
+
+  Retourne les **statistiques agrégées** de suivi de positions et les données par mot-clé sur
+  la plage de dates demandée : position courante, meilleure position, position moyenne,
+  variation, visites estimées, historique de positions, présence en Map Pack et Featured
+  Snippet, SERP features détectées et horodatages par mot-clé.
+
+  C'est aussi le **seul endroit documenté où relire les annotations** d'un tracking : elles
+  sont renvoyées dans le champ `annotations`.
+
+  > Endpoint en `POST` alors qu'il ne fait que lire, et **piloté uniquement par des query
+  > params** : la documentation ne publie aucun schéma de corps de requête. Cette requête
+  > n'envoie donc pas de corps.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type            | Requis | Défaut        | Description                        |
+  | ------------- | ----------- | --------------- | ------ | ------------- | ---------------------------------- |
+  | `tracking_id` | path        | string          | oui    | —             | Identifiant du tracking            |
+  | `from`        | query       | string          | non    | non documenté | Filtre de date de début            |
+  | `to`          | query       | string          | non    | non documenté | Filtre de date de fin              |
+  | `kwIds`       | query       | array\<string\> | non    | non documenté | Restreint à certains mots-clés     |
+  | `share_token` | query       | string          | non    | non documenté | Accès partagé en lecture seule     |
+
+  `kwIds` est le seul paramètre de toute la collection en camelCase — le reste de l'API est en
+  snake_case. Documenté tel quel.
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "annotations": [
+      {
+        "date": "string",
+        "content": {
+          "text": "string",
+          "keywords_count": 0,
+          "avg": 0,
+          "platformId": 0
+        },
+        "tracking_id": "string",
+        "user_id": "string",
+        "created_at": "string",
+        "type": 0
+      }
+    ],
+    "history_dates": [
+      "2021-10-20",
+      "2021-10-08",
+      "2021-9-29"
+    ],
+    "stats": {
+      "all": [
+        {
+          "estimated_visits": 0,
+          "performance_index": 0,
+          "performance_total": 0,
+          "rank_distribution": {
+            "1": 0,
+            "3": 1,
+            "10": 3,
+            "20": 0,
+            "100": 0,
+            "rest": 5
+          }
+        }
+      ],
+      "selected": [
+        {
+          "estimated_visits": 0,
+          "performance_index": 0,
+          "performance_total": 0,
+          "rank_distribution": {
+            "1": 0,
+            "3": 1,
+            "10": 3,
+            "20": 0,
+            "100": 0,
+            "rest": 5
+          }
+        }
+      ]
+    }
+  }
+  ```
+
+  `stats.all` couvre tous les mots-clés du tracking, `stats.selected` ceux filtrés par
+  `kwIds`. Les clés de `rank_distribution` sont des bornes de position (top 1, top 3, top 10,
+  top 20, top 100, `rest`).
+
+  > Noter la date `"2021-9-29"` dans l'exemple officiel de `history_dates` : le mois n'est
+  > **pas zéro-paddé**, contrairement aux deux autres dates du même tableau. Ne suppose pas un
+  > format `YYYY-MM-DD` strict côté client.
+
+  > Malgré la description qui promet des données par mot-clé (position, Map Pack, Featured
+  > Snippet, SERP features), le JSON publié ne contient aucun tableau de mots-clés. La
+  > documentation est incomplète sur ce point.

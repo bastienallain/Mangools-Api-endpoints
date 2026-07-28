@@ -1,0 +1,66 @@
+info:
+  name: Get prompt detail
+  type: http
+  seq: 4
+  description: Métriques d'un prompt — réponses par modèle, mentions, citations, séries.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/aiwatcher/prompt/:id"
+  params:
+    - name: id
+      value: "{{promptId}}"
+      type: path
+      description: ID du prompt. Obligatoire.
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Date de début des métriques (YYYY-MM-DD). Optionnel.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Date de fin des métriques (YYYY-MM-DD). Optionnel.
+      disabled: true
+    - name: models
+      value: "1"
+      type: query
+      description: Filtre par IDs de modèles. Optionnel.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get prompt detail
+
+  `GET /aiwatcher/prompt/{id}`
+
+  Métriques détaillées d'un prompt de suivi : comment chaque modèle IA configuré y répond,
+  nombre de mentions de la marque, URLs citées extraites des réponses, et évolution de la
+  visibilité dans le temps.
+
+  ## Paramètres
+
+  | Nom      | Emplacement | Type   | Requis | Description                        |
+  | -------- | ----------- | ------ | ------ | ---------------------------------- |
+  | `id`     | path        | string | oui    | ID du prompt                        |
+  | `from`   | query       | string | non    | Début des métriques, `YYYY-MM-DD`   |
+  | `to`     | query       | string | non    | Fin des métriques, `YYYY-MM-DD`     |
+  | `models` | query       | array  | non    | Filtre par IDs de modèles           |
+
+  ## Structure de la réponse
+
+  `dateRange`, `filters`, `prompt` (`_id`, `text`, dates), `metrics`, `timeSeries[]`
+  (`date`, `score`, `visibility`, `position`), `topBrands[]` et `topDomains[]`.
+
+  ## Codes de statut documentés
+
+  `200`, `404`.

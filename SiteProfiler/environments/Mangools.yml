@@ -1,0 +1,21 @@
+name: Mangools
+color: "#0ea5e9"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: Racine de l'API Mangools v3.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: targetUrl
+    value: mangools.com
+    description: >-
+      URL / domaine / sous-domaine analysé. Partagée par les 5 endpoints d'analyse, pour n'avoir
+      à la changer qu'à un seul endroit.

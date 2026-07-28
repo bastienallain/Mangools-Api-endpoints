@@ -1,0 +1,52 @@
+info:
+  name: Get backlink profile
+  type: http
+  seq: 2
+  description: Profil de backlinks, domaines référents et ancres. Nécessite un overview récent.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/backlink-profile?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get backlink profile
+
+  `GET /siteprofiler/backlink-profile`
+
+  Profil de backlinks de l'URL cible. Quand la donnée est demandée pour un domaine, les
+  statistiques renvoyées portent sur le domaine entier.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description                  |
+  | ----- | ------ | ------ | ---------------------------- |
+  | `url` | string | oui    | URL / domaine / sous-domaine |
+
+  ## Contenu de la réponse
+
+  - `majestic` — compteurs agrégés : `ExtBackLinks`, `RefDomains`, `RefIPs`, `RefSubNets`,
+    `CitationFlow`, `TrustFlow`, ventilation par type de lien (nofollow, image, redirect,
+    supprimés…), et sous-totaux EDU/GOV.
+  - `majesticBackLinkCalendar` — liens gagnés et perdus par date.
+  - `majesticRefDomains` — domaines référents avec leur TopRank et leurs flux.
+  - `majesticAnchors` — textes d'ancre avec classification et scoring par token.
+
+  ## Prérequis
+
+  Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+  overview récent, l'endpoint répond `429 Not in history`.

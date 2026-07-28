@@ -1,0 +1,85 @@
+info:
+  name: Get tracking detail and its keywords
+  type: http
+  seq: 4
+  description: Instantané léger d'un tracking avec sa liste de mots-clés suivis sur une plage de dates.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/detail"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: is_with_deleted
+      value: "true"
+      type: query
+      description: >-
+        « Ability to return deleted kws ». Optionnel, aucun défaut documenté. Type documenté
+        string, pas boolean.
+      disabled: true
+    - name: share_token
+      value: ""
+      type: query
+      description: >-
+        Token de partage en lecture seule, pour un accès au dashboard sans exposer les
+        identifiants du compte. Optionnel. La doc n'indique pas comment un share_token
+        s'obtient.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get tracking detail and its keywords
+
+  `GET /serpwatcher/trackings/{tracking_id}/detail`
+
+  Retourne un **instantané léger** du tracking accompagné de sa liste de mots-clés suivis pour
+  la plage de dates demandée. Chaque mot-clé porte son id, son texte, l'URL qui se classe à la
+  date la plus récente, les tags assignés et l'horodatage du dernier contrôle.
+
+  C'est l'endpoint à privilégier plutôt que le legacy
+  `GET /serpwatcher/trackings/{tracking_id}`.
+
+  ## Paramètres
+
+  | Nom               | Emplacement | Type   | Requis | Défaut        | Description                       |
+  | ----------------- | ----------- | ------ | ------ | ------------- | --------------------------------- |
+  | `tracking_id`     | path        | string | oui    | —             | ID du tracking                    |
+  | `from`            | query       | string | non    | non documenté | Filtre de date de début           |
+  | `to`              | query       | string | non    | non documenté | Filtre de date de fin             |
+  | `is_with_deleted` | query       | string | non    | non documenté | Inclut les mots-clés supprimés    |
+  | `share_token`     | query       | string | non    | non documenté | Accès partagé en lecture seule    |
+
+  ## ⚠️ Réponse `200` non documentée verbatim
+
+  **La documentation Mangools ne publie pas le JSON de réponse de cet endpoint.** Elle le
+  décrit uniquement en prose : un objet `tracking`, un tableau `keywords` contenant le détail
+  des mots-clés (`kw`, `kwId`, `rank`, `tags`, `url`, etc.) et des métadonnées associées.
+
+  Les noms de champs cités ci-dessus proviennent de cette description en prose, **pas d'un
+  schéma publié** : leur casse exacte, leur type et la structure complète ne sont pas
+  garantis. Aucun schéma de remplacement n'a été fabriqué ici. Fais un premier appel réel pour
+  découvrir la forme exacte de la réponse avant de coder dessus.
+
+  Le `share_token` mérite aussi une réserve : la documentation mentionne qu'il est accepté,
+  mais **ne dit nulle part comment en générer un**.

@@ -1,0 +1,2523 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools SERPWatcher API
+  summary: Suivi de positions — trackings, mots-clés suivis, rapports email, annotations et tags.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#e11d48"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: trackingId
+          value: ""
+          description: Identifiant du tracking courant. Utilisé par la quasi-totalité des requêtes de la collection. Récupérable dans la réponse de « Create tracking » ou de « Get all trackings ».
+        - name: trackedKeywordId
+          value: ""
+          description: Identifiant d'un mot-clé suivi à l'intérieur d'un tracking. Utilisé par « Get tracked keywords in tracking list ». Récupérable dans le champ `keyword_id` de GET /serpwatcher/trackings/{tracking_id}/tracked-keywords.
+        - name: reportId
+          value: ""
+          description: Identifiant d'un rapport email planifié. Utilisé par « Update report » et « Remove report ». Récupérable via GET /serpwatcher/trackings/{tracking_id}/reports.
+        - name: annotationId
+          value: ""
+          description: "Identifiant d'une annotation de timeline. Utilisé par « Change annotation text » et « Remove annotation ». La doc ne documente pas d'endpoint de liste des annotations : elles apparaissent dans le champ `annotations` de la réponse de POST /serpwatcher/trackings/{tracking_id}/stats."
+        - name: tagId
+          value: ""
+          description: Identifiant d'un tag. Attention, il se passe en query param sur le DELETE et en path param sur le PUT — voir les docs du dossier « Tags ». Récupérable via GET /serpwatcher/tags ou GET /serpwatcher/trackings/{tracking_id}/tags.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: Trackings
+      type: folder
+      seq: 1
+      description: CRUD des campagnes de suivi de positions, détail, statistiques et création en masse.
+    items:
+      - info:
+          name: Get all trackings
+          type: http
+          seq: 1
+          description: Liste toutes les campagnes de suivi du compte, la plus récente d'abord.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings"
+          params:
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel, aucun défaut documenté. Le format attendu n'est pas publié par Mangools ; l'exemple ci-contre suit la convention YYYY-MM-DD utilisée par les annotations.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel, aucun défaut documenté. Format non publié.
+              disabled: true
+            - name: is_with_deleted
+              value: "true"
+              type: query
+              description: « Set if return also deleted trackings ». Optionnel, aucun défaut documenté ; le comportement sans le paramètre est vraisemblablement d'exclure les trackings supprimés. Type documenté string, pas boolean.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all trackings
+
+          `GET /serpwatcher/trackings`
+
+          Retourne toutes les campagnes de suivi de positions du compte, **triées par date de création
+          décroissante**. Chaque tracking inclut sa localisation et le nombre courant de mots-clés
+          suivis.
+
+          C'est le point d'entrée de la collection : reporte l'identifiant du tracking qui t'intéresse
+          dans la variable d'environnement `{{trackingId}}`.
+
+          ## Paramètres
+
+          | Nom               | Emplacement | Type   | Requis | Défaut         | Description                          |
+          | ----------------- | ----------- | ------ | ------ | -------------- | ------------------------------------ |
+          | `from`            | query       | string | non    | non documenté  | Filtre de date de début              |
+          | `to`              | query       | string | non    | non documenté  | Filtre de date de fin                |
+          | `is_with_deleted` | query       | string | non    | non documenté  | Inclut aussi les trackings supprimés |
+
+          Les trois sont désactivés par défaut dans cette requête.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "domain": "string",
+            "location_id": "string",
+            "location": "string",
+            "platform_id": "string",
+            "created_at": "string"
+          }
+          ```
+
+          > Le schéma publié par Mangools est un **objet unique**, alors que la description parle
+          > d'une liste de trackings. C'est vraisemblablement un artefact de leur génération Swagger
+          > (le schéma de l'élément est montré à la place du tableau) — attends-toi à un tableau.
+          > Noter aussi que ce schéma d'exemple ne contient pas de champ d'identifiant, alors qu'il en
+          > faut bien un pour appeler les autres endpoints : **le nom du champ d'id n'est pas publié**.
+
+          ## Réserves
+
+          - Aucun format, aucune valeur autorisée et aucun défaut ne sont documentés pour les trois
+            paramètres de filtre.
+          - Aucun quota ni décompte de crédits n'est mentionné sur cette page.
+      - info:
+          name: Create tracking
+          type: http
+          seq: 2
+          description: Crée une campagne de suivi pour un domaine, une localisation et une plateforme.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "domain": "example.com",
+                "location_id": 2840,
+                "platform_id": 1,
+                "keywords": [
+                  "seo tools",
+                  "rank tracker"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create tracking
+
+          `POST /serpwatcher/trackings`
+
+          Crée une nouvelle campagne de suivi pour **un seul domaine**, sur une localisation et une
+          plateforme de recherche données. Pour créer plusieurs combinaisons d'un coup, utilise
+          `Create trackings` (`/serpwatcher/multiple-trackings`).
+
+          Une fois le tracking créé, ses mots-clés sont **mis en file d'attente pour crawl SERP**, et
+          des rapports email hebdomadaire et mensuel par défaut sont générés automatiquement.
+
+          ## Corps
+
+          | Champ         | Type            | Requis | Description                              |
+          | ------------- | --------------- | ------ | ---------------------------------------- |
+          | `domain`      | string          | oui    | Domaine cible                            |
+          | `location_id` | number          | oui    | ID de localisation (`GET /mangools/locations`) |
+          | `platform_id` | number          | oui    | ID de plateforme de recherche            |
+          | `keywords`    | array\<string\> | oui    | Liste initiale de mots-clés à suivre     |
+
+          > Le caractère obligatoire des quatre champs est **implicite** : la documentation les liste
+          > tous dans le schéma et l'exemple, mais ne publie pas de colonne « required ». Aucune
+          > contrainte (longueur, nombre maximum de mots-clés, format du domaine) n'est publiée.
+
+          > Les valeurs de `platform_id` ne sont **documentées nulle part** dans les 28 pages
+          > SERPWatcher. Lis un tracking existant via `Get all trackings` pour découvrir celles que ton
+          > compte utilise. `location_id: 2840` correspond aux États-Unis dans la nomenclature de
+          > géociblage Google Ads.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "tracking": "string",
+            "keywords": "string",
+            "postponed_processing": "string"
+          }
+          ```
+
+          `postponed_processing` reflète vraisemblablement la mise en file d'attente du crawl, mais sa
+          sémantique exacte n'est pas documentée.
+
+          ## Codes d'erreur
+
+          **`409`** si la combinaison domaine / localisation / plateforme existe déjà.
+      - info:
+          name: Get detail of tracking (legacy)
+          type: http
+          seq: 3
+          description: Endpoint historique conservé pour rétrocompatibilité — préférer le /detail moderne.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of tracking (legacy)
+
+          `GET /serpwatcher/trackings/{tracking_id}`
+
+          **Endpoint legacy, conservé pour rétrocompatibilité.** La documentation Mangools recommande
+          explicitement d'utiliser les endpoints modernes pour toute nouvelle implémentation —
+          concrètement `Get tracking detail and its keywords`
+          (`GET /serpwatcher/trackings/{tracking_id}/detail`) et
+          `Get detail of tracking (stats)` (`POST /serpwatcher/trackings/{tracking_id}/stats`).
+
+          Il est inclus dans cette collection pour couvrir les 28 endpoints documentés, pas parce
+          qu'il est recommandé.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Défaut        | Description             |
+          | ------------- | ----------- | ------ | ------ | ------------- | ----------------------- |
+          | `tracking_id` | path        | string | oui    | —             | ID du tracking          |
+          | `from`        | query       | string | non    | non documenté | Filtre de date de début |
+          | `to`          | query       | string | non    | non documenté | Filtre de date de fin   |
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "domain": "string",
+            "location_id": "string",
+            "location": "string",
+            "platform_id": "string",
+            "created_at": "string"
+          }
+          ```
+
+          Schéma identique à celui de `Get all trackings` — et, comme lui, **sans champ
+          d'identifiant** et sans les mots-clés suivis, d'où la recommandation de passer au `/detail`.
+      - info:
+          name: Get tracking detail and its keywords
+          type: http
+          seq: 4
+          description: Instantané léger d'un tracking avec sa liste de mots-clés suivis sur une plage de dates.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/detail"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: is_with_deleted
+              value: "true"
+              type: query
+              description: « Ability to return deleted kws ». Optionnel, aucun défaut documenté. Type documenté string, pas boolean.
+              disabled: true
+            - name: share_token
+              value: ""
+              type: query
+              description: Token de partage en lecture seule, pour un accès au dashboard sans exposer les identifiants du compte. Optionnel. La doc n'indique pas comment un share_token s'obtient.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get tracking detail and its keywords
+
+          `GET /serpwatcher/trackings/{tracking_id}/detail`
+
+          Retourne un **instantané léger** du tracking accompagné de sa liste de mots-clés suivis pour
+          la plage de dates demandée. Chaque mot-clé porte son id, son texte, l'URL qui se classe à la
+          date la plus récente, les tags assignés et l'horodatage du dernier contrôle.
+
+          C'est l'endpoint à privilégier plutôt que le legacy
+          `GET /serpwatcher/trackings/{tracking_id}`.
+
+          ## Paramètres
+
+          | Nom               | Emplacement | Type   | Requis | Défaut        | Description                       |
+          | ----------------- | ----------- | ------ | ------ | ------------- | --------------------------------- |
+          | `tracking_id`     | path        | string | oui    | —             | ID du tracking                    |
+          | `from`            | query       | string | non    | non documenté | Filtre de date de début           |
+          | `to`              | query       | string | non    | non documenté | Filtre de date de fin             |
+          | `is_with_deleted` | query       | string | non    | non documenté | Inclut les mots-clés supprimés    |
+          | `share_token`     | query       | string | non    | non documenté | Accès partagé en lecture seule    |
+
+          ## ⚠️ Réponse `200` non documentée verbatim
+
+          **La documentation Mangools ne publie pas le JSON de réponse de cet endpoint.** Elle le
+          décrit uniquement en prose : un objet `tracking`, un tableau `keywords` contenant le détail
+          des mots-clés (`kw`, `kwId`, `rank`, `tags`, `url`, etc.) et des métadonnées associées.
+
+          Les noms de champs cités ci-dessus proviennent de cette description en prose, **pas d'un
+          schéma publié** : leur casse exacte, leur type et la structure complète ne sont pas
+          garantis. Aucun schéma de remplacement n'a été fabriqué ici. Fais un premier appel réel pour
+          découvrir la forme exacte de la réponse avant de coder dessus.
+
+          Le `share_token` mérite aussi une réserve : la documentation mentionne qu'il est accepté,
+          mais **ne dit nulle part comment en générer un**.
+      - info:
+          name: Get detail of tracking (stats)
+          type: http
+          seq: 5
+          description: Statistiques agrégées et données de position par mot-clé sur une plage de dates.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/stats"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: Identifiant du tracking. Obligatoire.
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: kwIds
+              value: ""
+              type: query
+              description: Restreint les statistiques à des mots-clés précis. Optionnel, aucun défaut documenté. Documenté array<string> mais la sérialisation attendue (répétition du paramètre ou liste séparée par des virgules) n'est pas publiée.
+              disabled: true
+            - name: share_token
+              value: ""
+              type: query
+              description: Token de partage en lecture seule pour l'accès au dashboard sans identifiants. Optionnel. La doc n'indique pas comment l'obtenir.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of tracking (stats)
+
+          `POST /serpwatcher/trackings/{tracking_id}/stats`
+
+          Retourne les **statistiques agrégées** de suivi de positions et les données par mot-clé sur
+          la plage de dates demandée : position courante, meilleure position, position moyenne,
+          variation, visites estimées, historique de positions, présence en Map Pack et Featured
+          Snippet, SERP features détectées et horodatages par mot-clé.
+
+          C'est aussi le **seul endroit documenté où relire les annotations** d'un tracking : elles
+          sont renvoyées dans le champ `annotations`.
+
+          > Endpoint en `POST` alors qu'il ne fait que lire, et **piloté uniquement par des query
+          > params** : la documentation ne publie aucun schéma de corps de requête. Cette requête
+          > n'envoie donc pas de corps.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type            | Requis | Défaut        | Description                        |
+          | ------------- | ----------- | --------------- | ------ | ------------- | ---------------------------------- |
+          | `tracking_id` | path        | string          | oui    | —             | Identifiant du tracking            |
+          | `from`        | query       | string          | non    | non documenté | Filtre de date de début            |
+          | `to`          | query       | string          | non    | non documenté | Filtre de date de fin              |
+          | `kwIds`       | query       | array\<string\> | non    | non documenté | Restreint à certains mots-clés     |
+          | `share_token` | query       | string          | non    | non documenté | Accès partagé en lecture seule     |
+
+          `kwIds` est le seul paramètre de toute la collection en camelCase — le reste de l'API est en
+          snake_case. Documenté tel quel.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "annotations": [
+              {
+                "date": "string",
+                "content": {
+                  "text": "string",
+                  "keywords_count": 0,
+                  "avg": 0,
+                  "platformId": 0
+                },
+                "tracking_id": "string",
+                "user_id": "string",
+                "created_at": "string",
+                "type": 0
+              }
+            ],
+            "history_dates": [
+              "2021-10-20",
+              "2021-10-08",
+              "2021-9-29"
+            ],
+            "stats": {
+              "all": [
+                {
+                  "estimated_visits": 0,
+                  "performance_index": 0,
+                  "performance_total": 0,
+                  "rank_distribution": {
+                    "1": 0,
+                    "3": 1,
+                    "10": 3,
+                    "20": 0,
+                    "100": 0,
+                    "rest": 5
+                  }
+                }
+              ],
+              "selected": [
+                {
+                  "estimated_visits": 0,
+                  "performance_index": 0,
+                  "performance_total": 0,
+                  "rank_distribution": {
+                    "1": 0,
+                    "3": 1,
+                    "10": 3,
+                    "20": 0,
+                    "100": 0,
+                    "rest": 5
+                  }
+                }
+              ]
+            }
+          }
+          ```
+
+          `stats.all` couvre tous les mots-clés du tracking, `stats.selected` ceux filtrés par
+          `kwIds`. Les clés de `rank_distribution` sont des bornes de position (top 1, top 3, top 10,
+          top 20, top 100, `rest`).
+
+          > Noter la date `"2021-9-29"` dans l'exemple officiel de `history_dates` : le mois n'est
+          > **pas zéro-paddé**, contrairement aux deux autres dates du même tableau. Ne suppose pas un
+          > format `YYYY-MM-DD` strict côté client.
+
+          > Malgré la description qui promet des données par mot-clé (position, Map Pack, Featured
+          > Snippet, SERP features), le JSON publié ne contient aucun tableau de mots-clés. La
+          > documentation est incomplète sur ce point.
+      - info:
+          name: Ability to change tracking domain, location
+          type: http
+          seq: 6
+          description: Modifie le domaine cible ou la configuration SEO local d'un tracking. Réponse 204.
+        http:
+          method: PUT
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking à modifier. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "domain": "example.com"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Ability to change tracking domain, location
+
+          `PUT /serpwatcher/trackings/{tracking_id}`
+
+          Modifie le domaine cible d'un tracking, ou sa configuration SEO local — le `place_id` de la
+          fiche Google Business Profile accompagné du nom et de l'adresse de l'établissement.
+
+          **Au moins un champ modifié est requis.** Retourne **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description             |
+          | ------------- | ----------- | ------ | ------ | ----------------------- |
+          | `tracking_id` | path        | string | oui    | ID du tracking à modifier |
+
+          > Le type de `tracking_id` n'est **pas explicitement confirmé** sur cette page ; `string` est
+          > repris des autres endpoints de la famille.
+
+          ## ⚠️ Corps de requête non documenté
+
+          **La documentation ne publie aucun schéma de corps pour cet endpoint**, et son exemple cURL
+          ne montre ni corps ni header. Ce qui suit est tout ce qui est réellement documenté :
+
+          | Champ      | Type   | Statut documentaire                                              |
+          | ---------- | ------ | ---------------------------------------------------------------- |
+          | `domain`   | string | Nom de champ cité en prose dans la description                    |
+          | `place_id` | string | Nom de champ cité en prose (fiche Google Business Profile)         |
+          | nom de l'établissement | ? | Mentionné en prose, **nom de champ jamais publié**    |
+          | adresse    | ?      | Mentionnée en prose, **nom de champ jamais publié**                |
+
+          Le corps de cette requête se limite donc à `domain`, seul champ dont le nom est certain et
+          dont l'usage (« update the target domain ») est explicitement décrit. Aucun nom de champ n'a
+          été inventé pour l'établissement et l'adresse. Pour la configuration SEO local, teste
+          d'abord l'API : le contrat n'est pas publié.
+
+          ## Codes d'erreur
+
+          **`409`** si le triplet domaine / localisation / plateforme visé est déjà utilisé par un
+          autre tracking actif.
+      - info:
+          name: Remove tracking
+          type: http
+          seq: 7
+          description: ⚠️ Destructif — supprime un tracking, tous ses mots-clés suivis et ses rapports email. Soft-delete documenté. Réponse 204.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking à supprimer. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # ⚠️ Remove tracking
+
+          `DELETE /serpwatcher/trackings/{tracking_id}`
+
+          **Requête destructrice.** Supprime une campagne de suivi **avec tous ses mots-clés suivis et
+          tous ses rapports email**. Retourne **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description                |
+          | ------------- | ----------- | ------ | ------ | -------------------------- |
+          | `tracking_id` | path        | string | oui    | ID du tracking à supprimer |
+
+          Aucun paramètre de query, aucun corps.
+
+          ## Soft-delete
+
+          La documentation précise que le tracking **n'est pas supprimé définitivement** et peut être
+          ramené via `POST /serpwatcher/trackings/{tracking_id}/restore`.
+
+          ## ⚠️ L'endpoint de restauration n'est pas formellement documenté
+
+          `POST /serpwatcher/trackings/{tracking_id}/restore` est cité **en prose sur cette page
+          seulement** : il **n'apparaît pas dans la table d'index** de la documentation et n'a aucune
+          page de détail. Ni ses paramètres, ni son corps, ni son code de succès ne sont publiés.
+
+          Il existe donc *probablement*, mais **aucune requête n'a été créée pour lui dans cette
+          collection** — le faire reviendrait à inventer un contrat d'API. Si la restauration te
+          concerne, teste-la manuellement avant de compter dessus.
+
+          Corollaire pratique : `is_with_deleted=true` sur `Get all trackings` permet de retrouver les
+          trackings supprimés, ce qui est cohérent avec le soft-delete décrit ici.
+      - info:
+          name: Create trackings
+          type: http
+          seq: 8
+          description: Crée en une fois un tracking par combinaison localisation × plateforme pour un domaine.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/multiple-trackings"
+          headers:
+            - name: Content-Type
+              value: application/json
+          body:
+            type: json
+            data: |-
+              {
+                "domain": "example.com",
+                "location_ids": [
+                  2840,
+                  2250
+                ],
+                "platform_ids": [
+                  1
+                ],
+                "keywords": [
+                  "seo tools",
+                  "rank tracker"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create trackings
+
+          `POST /serpwatcher/multiple-trackings`
+
+          Crée **plusieurs trackings d'un coup** pour un même domaine et un même jeu de mots-clés.
+          Passe `location_ids[]` et `platform_ids[]` : l'endpoint crée un tracking pour **chaque
+          combinaison (localisation × plateforme)** qui n'existe pas encore sur le domaine.
+
+          Avec l'exemple ci-contre (2 localisations × 1 plateforme), jusqu'à 2 trackings sont créés.
+
+          Chaque nouveau tracking reçoit la liste complète de mots-clés ainsi que des rapports email
+          hebdomadaire et mensuel par défaut.
+
+          ## Corps
+
+          | Champ          | Type            | Requis | Description                                |
+          | -------------- | --------------- | ------ | ------------------------------------------ |
+          | `domain`       | string          | oui    | Domaine cible, commun à tous les trackings |
+          | `location_ids` | array\<number\> | oui    | IDs de localisation                        |
+          | `platform_ids` | array\<number\> | oui    | IDs de plateforme de recherche             |
+          | `keywords`     | array\<string\> | oui    | Mots-clés appliqués à chaque tracking créé |
+
+          > Comme pour `Create tracking`, le caractère obligatoire des quatre champs est **implicite** :
+          > la doc les liste tous sans publier de colonne « required ». Aucune borne n'est documentée
+          > sur le nombre de combinaisons ou de mots-clés acceptés en une requête.
+
+          ## Réponse `200`
+
+          ```json
+          [
+            {
+              "tracking": "string",
+              "keywords": "string",
+              "postponed_processing": "string"
+            }
+          ]
+          ```
+
+          Un élément par tracking effectivement créé — le schéma est le même que celui de
+          `Create tracking`, mais enveloppé dans un tableau.
+
+          ## Comportement en cas de doublon
+
+          Les combinaisons déjà existantes sont **ignorées silencieusement** : elles n'apparaissent
+          simplement pas dans le tableau de réponse. **`409`** n'est retourné que si **toutes** les
+          combinaisons demandées existent déjà.
+    docs: |-
+      Un *tracking* est une campagne de suivi : un domaine, une localisation (`location_id`) et
+      une plateforme (`platform_id`), plus une liste de mots-clés suivis quotidiennement.
+
+      ## Ordre d'utilisation
+
+      1. `Create tracking` (ou `Create trackings` pour plusieurs combinaisons localisation ×
+         plateforme d'un coup) → reporte l'identifiant obtenu dans `{{trackingId}}`.
+      2. `Get tracking detail and its keywords` pour la liste des mots-clés,
+         `Get detail of tracking (stats)` pour les statistiques agrégées et l'historique.
+      3. `Ability to change tracking domain, location` pour corriger le domaine ou la
+         configuration SEO local.
+
+      À la création, les mots-clés sont mis en file d'attente pour crawl SERP et des rapports
+      email hebdomadaire et mensuel sont générés automatiquement.
+
+      ## Deux endpoints à ne pas confondre
+
+      | Requête | Endpoint | Note |
+      | ------- | -------- | ---- |
+      | `Get detail of tracking (legacy)` | `GET /serpwatcher/trackings/{tracking_id}` | Legacy, conservé pour rétrocompatibilité |
+      | `Get tracking detail and its keywords` | `GET /serpwatcher/trackings/{tracking_id}/detail` | À privilégier pour toute nouvelle intégration |
+
+      ## Conflits `409`
+
+      `Create tracking`, `Create trackings` et le `PUT` de mise à jour retournent **409** quand la
+      combinaison domaine / localisation / plateforme existe déjà sur un tracking actif. Pour
+      `Create trackings`, les combinaisons déjà existantes sont ignorées silencieusement ; le 409
+      n'arrive que si **toutes** existent déjà.
+
+      ## ⚠️ Endpoint de restauration non documenté
+
+      La page « Remove tracking » indique en prose qu'un tracking supprimé peut être ramené via
+      `POST /serpwatcher/trackings/{tracking_id}/restore` — c'est donc un **soft-delete**.
+
+      Cet endpoint **n'apparaît pas dans la table d'index de la documentation** et ne dispose
+      d'aucune page de détail : ni paramètres, ni corps, ni code de statut de succès ne sont
+      publiés. Il existe donc *probablement*, mais rien n'est documenté formellement à son sujet.
+
+      **Aucune requête n'a été créée pour lui dans cette collection**, pour ne pas donner
+      l'apparence d'un contrat d'API là où il n'y en a pas. Si tu en as besoin, teste-le
+      manuellement.
+  - info:
+      name: Tracked keywords
+      type: folder
+      seq: 2
+      description: Mots-clés suivis à l'intérieur d'un tracking — liste, détail, ajout, retrait.
+    items:
+      - info:
+          name: Get all tracked keywords
+          type: http
+          seq: 1
+          description: Liste complète des mots-clés suivis d'un tracking, enrichie des volumes de recherche.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: fields
+              value: tracking_id,keyword_id,kw,location_id,platform_id,rank,sv,active,history
+              type: query
+              description: Filtre d'attributs des objets retournés, en liste séparée par des virgules. Optionnel, aucun défaut documenté. Valeurs autorisées documentées — tracking_id, keyword_id, kw, location_id, platform_id, rank, sv, active, history.
+              disabled: true
+            - name: is_with_deleted
+              value: "true"
+              type: query
+              description: « Set if return also deleted trackings ». Optionnel, aucun défaut documenté. Type documenté string, pas boolean.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all tracked keywords
+
+          `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords`
+
+          Retourne la **liste complète des mots-clés suivis** d'un tracking. Chaque mot-clé est
+          enrichi de son volume de recherche et de son historique de volume mensuel.
+
+          Le champ `keyword_id` de la réponse alimente la variable `{{trackedKeywordId}}` utilisée par
+          `Get tracked keywords in tracking list`.
+
+          ## Paramètres
+
+          | Nom               | Emplacement | Type   | Requis | Défaut        | Description                        |
+          | ----------------- | ----------- | ------ | ------ | ------------- | ---------------------------------- |
+          | `tracking_id`     | path        | string | oui    | —             | ID du tracking                     |
+          | `fields`          | query       | string | non    | non documenté | Filtre d'attributs, séparés par des virgules |
+          | `is_with_deleted` | query       | string | non    | non documenté | Inclut aussi les entrées supprimées |
+
+          ### Valeurs autorisées de `fields`
+
+          `tracking_id` · `keyword_id` · `kw` · `location_id` · `platform_id` · `rank` · `sv` ·
+          `active` · `history`
+
+          C'est **la seule énumération de valeurs autorisées publiée sur l'ensemble des 28 endpoints**
+          SERPWatcher. Le comportement par défaut, quand `fields` est omis, n'est en revanche pas
+          documenté.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "keyword_id": "string",
+            "tracking_id": "string",
+            "user_id": "string",
+            "kw": "string",
+            "location_id": "string",
+            "platform_id": "string"
+          }
+          ```
+
+          > Le schéma publié est un **objet unique** alors que l'endpoint retourne une liste — même
+          > artefact de génération Swagger que sur `Get all trackings`. Il ne contient pas non plus
+          > les champs de volume de recherche pourtant annoncés par la description, ni `rank`,
+          > `sv`, `active` ou `history` que `fields` permet de sélectionner. Le schéma publié est donc
+          > **incomplet** ; s'appuyer sur un appel réel.
+
+          > La description de `is_with_deleted` parle de « deleted trackings » alors que le paramètre
+          > porte ici sur les mots-clés — copier-coller de la doc de `Get all trackings`, à toute
+          > vraisemblance.
+      - info:
+          name: Get tracked keywords in tracking list
+          type: http
+          seq: 2
+          description: Détail de position complet d'un seul mot-clé suivi.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords/:tracked_keyword_id"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: tracked_keyword_id
+              value: "{{trackedKeywordId}}"
+              type: path
+              description: ID du mot-clé suivi. Obligatoire. Récupérable dans le champ keyword_id de « Get all tracked keywords ».
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+              disabled: true
+            - name: share_token
+              value: ""
+              type: query
+              description: Accès en lecture seule via lien de partage. Optionnel. La doc n'indique pas comment obtenir un share_token.
+              disabled: true
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get tracked keywords in tracking list
+
+          `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords/{tracked_keyword_id}`
+
+          Retourne le **détail de position complet d'un seul mot-clé suivi**. D'après la description :
+          URLs classées (organique, Map Pack, Featured Snippet) avec position et métriques visuelles
+          par jour, séries de positions journalières, volume de recherche courant et précédent, lien de
+          preview de la SERP, tags assignés et horodatages.
+
+          > Le nom de cet endpoint dans la documentation Mangools est trompeur : il parle de
+          > *keywords* au pluriel et de *list* alors qu'il renvoie **un seul** mot-clé. Le nom est
+          > conservé tel quel pour rester alignable avec leur documentation.
+
+          ## Paramètres
+
+          | Nom                  | Emplacement | Type   | Requis | Défaut        | Description                    |
+          | -------------------- | ----------- | ------ | ------ | ------------- | ------------------------------ |
+          | `tracking_id`        | path        | string | oui    | —             | ID du tracking                 |
+          | `tracked_keyword_id` | path        | string | oui    | —             | ID du mot-clé suivi            |
+          | `from`               | query       | string | non    | non documenté | Filtre de date de début        |
+          | `to`                 | query       | string | non    | non documenté | Filtre de date de fin          |
+          | `share_token`        | query       | string | non    | non documenté | Accès en lecture seule partagé |
+
+          La documentation ne décrit les deux paramètres de path que par leur nom — aucune précision
+          sur leur format.
+
+          ## ⚠️ Réponse `200` non documentée verbatim
+
+          **Le JSON de réponse réel de cet endpoint n'est pas publié.** Le seul bloc que la
+          documentation affiche est le schéma générique partagé avec `Get all tracked keywords` :
+
+          ```json
+          {
+            "keyword_id": "string",
+            "tracking_id": "string",
+            "user_id": "string",
+            "kw": "string",
+            "location_id": "string",
+            "platform_id": "string"
+          }
+          ```
+
+          Ce bloc est **manifestement incompatible avec la description en prose** : rien des URLs
+          organique / Map Pack / Featured Snippet, des séries journalières, des volumes courant et
+          précédent, du lien de preview SERP ou des tags n'y figure. Il s'agit visiblement d'un
+          schéma générique réutilisé par leur générateur, pas de la vraie réponse.
+
+          **Aucune structure de remplacement n'a été fabriquée ici.** La forme réelle de la réponse
+          reste inconnue tant qu'un appel n'a pas été fait.
+      - info:
+          name: Track another keyword
+          type: http
+          seq: 3
+          description: Ajoute des mots-clés à un tracking existant, avec tags optionnels.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: Identifiant du tracking. Obligatoire.
+            - name: from
+              value: 2026-01-01
+              type: query
+              description: Filtre de date de début. Optionnel. Présence surprenante sur un endpoint de création — voir la note dans la documentation de cette requête.
+              disabled: true
+            - name: to
+              value: 2026-01-31
+              type: query
+              description: Filtre de date de fin. Optionnel. Présence surprenante sur un endpoint de création — voir la note dans la documentation de cette requête.
+              disabled: true
+            - name: share_token
+              value: ""
+              type: query
+              description: Share token. Optionnel, aucun défaut documenté.
+              disabled: true
+          body:
+            type: json
+            data: |-
+              {
+                "keywords": [
+                  "seo tools"
+                ],
+                "tag_ids": [
+                  "{{tagId}}"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Track another keyword
+
+          `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords`
+
+          Ajoute de nouveaux mots-clés à un tracking existant.
+
+          **Les mots-clés déjà suivis ne sont pas ré-ajoutés** : leurs tags sont étendus à la place.
+          L'endpoint est donc utilisable pour tagger en masse des mots-clés existants en les
+          re-soumettant avec des `tag_ids`.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Défaut        | Description             |
+          | ------------- | ----------- | ------ | ------ | ------------- | ----------------------- |
+          | `tracking_id` | path        | string | oui    | —             | Identifiant du tracking |
+          | `from`        | query       | string | non    | non documenté | Filtre de date de début |
+          | `to`          | query       | string | non    | non documenté | Filtre de date de fin   |
+          | `share_token` | query       | string | non    | non documenté | Share token             |
+
+          ## Corps
+
+          | Champ      | Type            | Requis | Description                                |
+          | ---------- | --------------- | ------ | ------------------------------------------ |
+          | `keywords` | array\<string\> | oui    | Mots-clés à ajouter                        |
+          | `tag_ids`  | array\<string\> | non    | Tags à assigner aux mots-clés ajoutés      |
+
+          ## ⚠️ Réserve : trois query params inattendus
+
+          `from`, `to` et `share_token` sont bien listés par la documentation sur cet endpoint, mais
+          leur présence **sur un POST de création** n'a aucun sens fonctionnel évident : il n'y a rien
+          à filtrer par date quand on ajoute un mot-clé, et un token de partage en lecture seule n'a
+          pas vocation à autoriser une écriture.
+
+          L'hypothèse la plus plausible est une **réutilisation du bloc de paramètres commun** aux
+          autres endpoints du tracking par leur générateur de documentation. Ils sont reproduits ici
+          tels que documentés, mais **désactivés** — c'est la forme la plus sûre.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "keyword_id": "string",
+            "tracking_id": "string",
+            "user_id": "string",
+            "kw": "string",
+            "location_id": "string",
+            "platform_id": "string"
+          }
+          ```
+
+          Même schéma générique que les autres endpoints de mots-clés, alors que l'endpoint accepte
+          plusieurs mots-clés en entrée : la forme réelle est probablement un tableau.
+      - info:
+          name: Remove keyword from tracking
+          type: http
+          seq: 4
+          description: ⚠️ Destructif — retire un ou plusieurs mots-clés suivis d'un tracking. Soft-delete documenté. Réponse 200.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tracked-keywords"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "tracked_keyword_ids": [
+                  "{{trackedKeywordId}}"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # ⚠️ Remove keyword from tracking
+
+          `DELETE /serpwatcher/trackings/{tracking_id}/tracked-keywords`
+
+          **Requête destructrice.** Retire un ou plusieurs mots-clés suivis d'un tracking. Les
+          statistiques du tracking sont marquées pour recalcul.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description    |
+          | ------------- | ----------- | ------ | ------ | -------------- |
+          | `tracking_id` | path        | string | oui    | ID du tracking |
+
+          ## Corps
+
+          | Champ                 | Type            | Requis | Contrainte             |
+          | --------------------- | --------------- | ------ | ---------------------- |
+          | `tracked_keyword_ids` | array\<string\> | oui    | Tableau **non vide**   |
+
+          > Le nom du champ et la contrainte « non-empty array » viennent de la **description en
+          > prose** : la documentation ne publie pas de table de schéma pour ce corps, et son exemple
+          > cURL n'envoie **aucun corps du tout**. Le corps ci-dessus est donc conforme à ce qui est
+          > écrit, mais n'a pas de schéma formel pour l'appuyer.
+
+          > Noter l'asymétrie de nommage avec l'endpoint jumeau : la création utilise `tag_ids` et
+          > `keywords`, l'assignation de tags utilise `keyword_ids`, et cette suppression utilise
+          > `tracked_keyword_ids`. Trois conventions pour la même notion.
+
+          ## Réponse
+
+          **`200`** — et non `204` comme les autres suppressions de la collection. Schéma publié :
+
+          ```json
+          {
+            "keyword_id": "string",
+            "tracking_id": "string",
+            "user_id": "string",
+            "kw": "string",
+            "location_id": "string",
+            "platform_id": "string"
+          }
+          ```
+
+          ## Soft-delete
+
+          Les mots-clés **ne sont pas supprimés définitivement** : la documentation indique qu'ils
+          peuvent être ramenés via
+          `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore`.
+
+          ## ⚠️ L'endpoint de restauration n'est pas formellement documenté
+
+          Ce path est cité **en prose sur cette page uniquement**. Il **n'apparaît pas dans la table
+          d'index** de la documentation et n'a pas de page de détail : ni paramètres, ni corps, ni
+          code de succès ne sont publiés. Il existe *probablement*, mais **aucune requête n'a été
+          créée pour lui dans cette collection**, faute de contrat documenté.
+
+          En attendant, `is_with_deleted=true` sur `Get all tracked keywords` permet de relire les
+          mots-clés supprimés — comportement cohérent avec le soft-delete décrit ici.
+    docs: |-
+      Les *tracked keywords* sont les mots-clés dont un tracking suit la position au quotidien.
+      Chacun porte son texte, sa position courante, son volume de recherche et ses tags.
+
+      ## Deux niveaux de lecture
+
+      | Requête | Contenu |
+      | ------- | ------- |
+      | `Get all tracked keywords` | Liste du tracking, enrichie du volume de recherche et du volume mensuel |
+      | `Get tracked keywords in tracking list` | Détail complet d'**un** mot-clé : URLs classées (organique, Map Pack, Featured Snippet), séries de positions journalières, volume courant et précédent, lien de preview SERP, tags |
+
+      Ajouter un mot-clé déjà suivi ne le duplique pas : ses tags sont étendus à la place.
+
+      ## ⚠️ Endpoint de restauration non documenté
+
+      La page « Remove keyword from tracking » indique en prose que les mots-clés retirés ne sont
+      pas supprimés définitivement et peuvent être ramenés via
+      `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore` — c'est donc un
+      **soft-delete**.
+
+      Cet endpoint **n'apparaît pas dans la table d'index de la documentation** et n'a pas de page
+      de détail : ni paramètres, ni corps, ni code de succès ne sont publiés. Il existe
+      *probablement*, mais rien n'est documenté formellement.
+
+      **Aucune requête n'a été créée pour lui dans cette collection.** Teste-le manuellement si tu
+      en as besoin.
+  - info:
+      name: Reports
+      type: folder
+      seq: 3
+      description: Rapports email planifiés et alertes de changement de position sur un tracking.
+    items:
+      - info:
+          name: Get all reports
+          type: http
+          seq: 1
+          description: Liste les rapports email planifiés d'un tracking, le plus récent d'abord.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all reports
+
+          `GET /serpwatcher/trackings/{tracking_id}/reports`
+
+          Retourne tous les rapports email planifiés configurés sur un tracking — hebdomadaires,
+          mensuels et alertes de changement de position — **triés par date de création décroissante**.
+          Chaque rapport porte son type, son nom et la liste des adresses destinataires.
+
+          Un tracking fraîchement créé en possède déjà : les rapports hebdomadaire et mensuel par
+          défaut sont générés automatiquement à la création.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description    |
+          | ------------- | ----------- | ------ | ------ | -------------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID    |
+
+          Aucun paramètre de query documenté, aucun corps.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "type": "string",
+            "emails": "string",
+            "name": "string",
+            "triggers": "string",
+            "created_at": "string"
+          }
+          ```
+
+          > Deux réserves sur ce schéma. D'une part c'est un **objet unique** pour un endpoint de
+          > liste, comme ailleurs dans cette API. D'autre part les types y sont incohérents avec ceux
+          > de la création : `type` y est un `number` et `emails` un `array<string>`, alors qu'ils
+          > apparaissent en `string` ici. Le schéma de réponse publié n'est pas fiable sur les types.
+
+          > C'est le seul moyen documenté de découvrir les **valeurs numériques réelles de `type`**,
+          > que la documentation n'énumère nulle part.
+      - info:
+          name: Create new report
+          type: http
+          seq: 2
+          description: Configure un rapport email planifié ou une alerte de changement de position.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "emails": [
+                  "seo@example.com"
+                ],
+                "name": "Rapport hebdomadaire",
+                "type": 0
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create new report
+
+          `POST /serpwatcher/trackings/{tracking_id}/reports`
+
+          Configure un nouveau rapport email planifié, ou une alerte de changement de position, sur un
+          tracking.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+
+          ## Corps
+
+          | Champ      | Type            | Requis | Description                                          |
+          | ---------- | --------------- | ------ | ---------------------------------------------------- |
+          | `name`     | string          | oui    | Nom lisible du rapport                               |
+          | `type`     | number          | oui    | Type de rapport : hebdomadaire, mensuel ou alerte    |
+          | `emails`   | array\<string\> | oui    | Destinataires, tableau **non vide**                  |
+          | `triggers` | array           | non    | Types de déclencheurs, pour les rapports d'alerte    |
+
+          ## ⚠️ Deux énumérations manquantes
+
+          - **`type`** : la documentation dit que le champ distingue *weekly*, *monthly* et
+            *rank-change alert*, mais **ne publie aucune correspondance numérique**. La valeur `0` de
+            l'exemple ci-contre est celle de l'exemple officiel de Mangools — c'est un
+            placeholder Swagger, **pas une valeur dont la sémantique est confirmée**. Appelle
+            `Get all reports` sur un tracking existant pour lire les valeurs réellement utilisées.
+          - **`triggers`** : décrit comme un « tableau optionnel de types de déclencheurs pour les
+            rapports d'alerte de changement de position », sans énumération ni même type d'élément.
+            Le champ est absent du corps de cette requête faute de valeur d'exemple documentée.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "type": "string",
+            "emails": "string",
+            "name": "string",
+            "triggers": "string",
+            "created_at": "string"
+          }
+          ```
+
+          Reporte l'identifiant du rapport créé dans `{{reportId}}` pour `Update report` et
+          `Remove report`. Noter que **le schéma de réponse publié ne contient aucun champ
+          d'identifiant** — son nom exact n'est pas documenté.
+      - info:
+          name: Update report
+          type: http
+          seq: 3
+          description: Met à jour un rapport email existant — nom, type, destinataires, déclencheurs. Réponse 204.
+        http:
+          method: PUT
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports/:report_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: report_id
+              value: "{{reportId}}"
+              type: path
+              description: ID du rapport à modifier. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "emails": [
+                  "seo@example.com"
+                ],
+                "name": "Rapport hebdomadaire",
+                "type": 0
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Update report
+
+          `PUT /serpwatcher/trackings/{tracking_id}/reports/{report_id}`
+
+          Met à jour la configuration d'un rapport email planifié existant : son nom, son type, sa
+          liste de destinataires ou ses déclencheurs. Retourne **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+          | `report_id`   | path        | string | oui    | Report ID   |
+
+          ## Corps
+
+          | Champ    | Type            | Requis        | Description             |
+          | -------- | --------------- | ------------- | ----------------------- |
+          | `emails` | array\<string\> | non documenté | Destinataires           |
+          | `name`   | string          | non documenté | Nom lisible du rapport  |
+          | `type`   | number          | non documenté | Type de rapport         |
+
+          > **La page de mise à jour ne redétaille pas les contraintes.** Elle publie le même schéma
+          > de corps que la création (`emails`, `name`, `type`) mais sans colonne « required », et
+          > sans dire si l'envoi partiel est accepté. Reporte-toi à `Create new report` pour la
+          > sémantique des champs.
+
+          > Le champ `triggers`, documenté comme optionnel à la création, **n'apparaît pas dans le
+          > schéma de corps de cette page** alors que la description annonce explicitement que les
+          > déclencheurs sont modifiables. Contradiction interne à la documentation : il est
+          > probablement accepté, mais il n'est pas inclus dans le corps de cette requête faute de
+          > schéma et de valeurs.
+
+          > Les valeurs numériques de `type` ne sont pas plus documentées ici qu'à la création. `0`
+          > est le placeholder de l'exemple officiel.
+      - info:
+          name: Remove report
+          type: http
+          seq: 4
+          description: ⚠️ Destructif — supprime un rapport email planifié d'un tracking. Réponse 204.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/reports/:report_id"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: report_id
+              value: "{{reportId}}"
+              type: path
+              description: ID du rapport à supprimer. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # ⚠️ Remove report
+
+          `DELETE /serpwatcher/trackings/{tracking_id}/reports/{report_id}`
+
+          **Requête destructrice.** Supprime un rapport email planifié d'un tracking. Retourne
+          **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description                |
+          | ------------- | ----------- | ------ | ------ | -------------------------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID                |
+          | `report_id`   | path        | string | oui    | ID du rapport à supprimer  |
+
+          Aucun paramètre de query, aucun corps.
+
+          ## Réserve
+
+          Contrairement aux suppressions de tracking et de mots-clés suivis, **aucun soft-delete ni
+          endpoint de restauration n'est mentionné** pour les rapports. Rien ne dit non plus si la
+          suppression est réversible. À traiter comme définitive.
+
+          La documentation ne publie aucun code d'erreur spécifique pour cet endpoint.
+    docs: |-
+      Un *report* est un envoi email planifié attaché à un tracking : hebdomadaire, mensuel, ou
+      alerte de changement de position. Il porte un `type`, un `name` et une liste d'`emails`
+      destinataires.
+
+      À la création d'un tracking, des rapports **hebdomadaire et mensuel par défaut sont générés
+      automatiquement** — `Get all reports` en retournera donc même sans en avoir créé.
+
+      ## Réserves sur la documentation
+
+      - **Les valeurs numériques de `type` ne sont pas publiées.** La doc dit seulement que le
+        champ distingue hebdomadaire, mensuel et alerte de changement de position, sans donner la
+        correspondance. Lis un rapport existant via `Get all reports` pour découvrir les valeurs
+        réellement utilisées par ton compte.
+      - **Les valeurs de `triggers` ne sont pas publiées non plus.** Le champ est décrit comme un
+        « tableau optionnel de types de déclencheurs pour les rapports d'alerte », sans énumération.
+      - La page `Update report` ne redétaille pas les contraintes des champs : elle renvoie
+        implicitement au schéma de la création.
+
+      ## Codes de succès
+
+      Lecture et création en `200`, mise à jour et suppression en `204` — cohérent au sein de ce
+      dossier, contrairement au dossier `tags`.
+  - info:
+      name: Annotations
+      type: folder
+      seq: 4
+      description: Marqueurs datés posés sur la timeline d'un tracking pour expliquer les variations.
+    items:
+      - info:
+          name: Creates new annotation
+          type: http
+          seq: 1
+          description: Crée une annotation datée sur la timeline d'un tracking.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking sur lequel l'annotation sera créée. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "date": "2026-01-15",
+                "text": "Refonte du site — migration vers la nouvelle arborescence"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Creates new annotation
+
+          `POST /serpwatcher/trackings/{tracking_id}/annotations`
+
+          Crée une annotation utilisateur épinglée à une date précise sur la timeline du tracking. Les
+          annotations sont rendues sous forme de marqueurs sur les graphiques d'historique de
+          positions et servent à expliquer les variations : mise en ligne d'un site, campagne
+          marketing, mise à jour d'algorithme.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description                                    |
+          | ------------- | ----------- | ------ | ------ | ---------------------------------------------- |
+          | `tracking_id` | path        | string | oui    | ID du tracking recevant l'annotation           |
+
+          ## Corps
+
+          | Champ           | Type    | Requis | Contrainte                                        |
+          | --------------- | ------- | ------ | ------------------------------------------------- |
+          | `date`          | string  | oui    | Format **`YYYY-MM-DD`**                           |
+          | `text`          | string  | oui    | Texte de l'annotation                             |
+          | `nonShareable`  | boolean | non    | À `true`, masque l'annotation des dashboards partagés |
+
+          `nonShareable` est absent du corps de cette requête : il est optionnel et absent de l'exemple
+          cURL officiel. `nonShareable` est aussi le **seul champ en camelCase** des corps de requête
+          de cette collection.
+
+          Aucune contrainte de longueur n'est publiée pour `text`, et rien n'indique si plusieurs
+          annotations peuvent partager la même date.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "date": "string",
+            "content": {
+              "text": "string",
+              "keywords_count": 0,
+              "avg": 0,
+              "platformId": 0
+            },
+            "tracking_id": "string",
+            "user_id": "string",
+            "created_at": "string",
+            "type": 0
+          }
+          ```
+
+          Le texte soumis se retrouve sous `content.text`, aux côtés de champs calculés
+          (`keywords_count`, `avg`, `platformId`) que la documentation **n'explique pas**. Le champ
+          `type` racine n'est pas documenté non plus — probablement un discriminant entre annotations
+          utilisateur et annotations générées par le système.
+
+          ## ⚠️ Aucun endpoint de liste
+
+          Il n'existe **aucun endpoint documenté de listing des annotations**. Le schéma ci-dessus ne
+          contient d'ailleurs pas de champ d'identifiant : le nom du champ à reporter dans
+          `{{annotationId}}` n'est pas publié. Le seul moyen documenté de relire les annotations est
+          le champ `annotations` de la réponse de `POST /serpwatcher/trackings/{tracking_id}/stats`.
+      - info:
+          name: Change annotation text
+          type: http
+          seq: 2
+          description: Modifie le texte d'une annotation existante. Réponse 204.
+        http:
+          method: PUT
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations/:annotation_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: annotation_id
+              value: "{{annotationId}}"
+              type: path
+              description: ID de l'annotation à modifier. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "text": "Refonte du site — mise en ligne effective le 15 janvier"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Change annotation text
+
+          `PUT /serpwatcher/trackings/{tracking_id}/annotations/{annotation_id}`
+
+          Met à jour une annotation existante sur un tracking. Retourne **204 No Content**, corps
+          vide.
+
+          ## Paramètres
+
+          | Nom             | Emplacement | Type   | Requis | Description   |
+          | --------------- | ----------- | ------ | ------ | ------------- |
+          | `tracking_id`   | path        | string | oui    | Tracking ID   |
+          | `annotation_id` | path        | string | oui    | Annotation ID |
+
+          ## Corps
+
+          | Champ          | Type    | Requis        | Statut documentaire                                  |
+          | -------------- | ------- | ------------- | ---------------------------------------------------- |
+          | `text`         | string  | non documenté | **Publié dans le schéma** et présent dans l'exemple cURL |
+          | `date`         | string  | non documenté | Mentionné **en prose seulement** — format `YYYY-MM-DD` |
+          | `nonShareable` | boolean | non documenté | Mentionné **en prose seulement**                     |
+
+          ## ⚠️ Contradiction dans la documentation
+
+          La description de l'endpoint annonce que le `text`, la `date` et le drapeau `nonShareable`
+          sont tous modifiables, mais **le schéma de corps publié ne liste que `text`**, et l'exemple
+          cURL officiel n'envoie que `text`. Le nom même de l'endpoint chez Mangools — « Change
+          annotation text » — va dans le sens du schéma, pas de la description.
+
+          Le corps de cette requête s'en tient donc à `text`, le seul champ formellement documenté.
+          `date` et `nonShareable` sont vraisemblablement acceptés (leurs noms sont connus grâce au
+          schéma de la création), mais ce n'est pas confirmé sur cette page.
+
+          Aucun des trois champs n'est marqué requis, et la documentation ne dit pas si au moins un
+          champ modifié est exigé — contrairement au `PUT` sur les trackings, qui le précise
+          explicitement.
+      - info:
+          name: Remove annotation
+          type: http
+          seq: 3
+          description: ⚠️ Destructif — supprime une annotation de la timeline d'un tracking. Réponse 204.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/annotations/:annotation_id"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: annotation_id
+              value: "{{annotationId}}"
+              type: path
+              description: ID de l'annotation à supprimer. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # ⚠️ Remove annotation
+
+          `DELETE /serpwatcher/trackings/{tracking_id}/annotations/{annotation_id}`
+
+          **Requête destructrice.** Supprime une annotation utilisateur de la timeline d'un tracking.
+          Retourne **204 No Content**, corps vide.
+
+          ## Paramètres
+
+          | Nom             | Emplacement | Type   | Requis | Description                     |
+          | --------------- | ----------- | ------ | ------ | ------------------------------- |
+          | `tracking_id`   | path        | string | oui    | Tracking ID                     |
+          | `annotation_id` | path        | string | oui    | ID de l'annotation à supprimer  |
+
+          Aucun paramètre de query, aucun corps.
+
+          ## Réserve
+
+          **Aucun soft-delete ni endpoint de restauration n'est mentionné** pour les annotations,
+          contrairement aux trackings et aux mots-clés suivis. À traiter comme définitive.
+
+          Récupérer un `annotation_id` demande de passer par le champ `annotations` de la réponse de
+          `POST /serpwatcher/trackings/{tracking_id}/stats` : il n'existe aucun endpoint documenté de
+          listing des annotations.
+    docs: |-
+      Une *annotation* est un commentaire épinglé à une date sur la timeline d'un tracking. Elle
+      est rendue sous forme de marqueur sur les graphiques d'historique de positions et sert à
+      expliquer les variations : refonte du site, campagne marketing, mise à jour d'algorithme.
+
+      Le drapeau `nonShareable: true` masque l'annotation des dashboards partagés par lien.
+
+      ## ⚠️ Pas d'endpoint de liste
+
+      La documentation **ne publie aucun endpoint de listing des annotations**. Le seul moyen
+      documenté de les relire est le champ `annotations` de la réponse de
+      `POST /serpwatcher/trackings/{tracking_id}/stats` (dossier `trackings`), qui les renvoie
+      avec leur `date`, leur `content.text` et leur `created_at`.
+
+      C'est aussi de là qu'il faut extraire un identifiant pour alimenter `{{annotationId}}`.
+
+      ## Réserve sur le corps du `PUT`
+
+      La description de `Change annotation text` annonce que le `text`, la `date` et le drapeau
+      `nonShareable` sont tous modifiables, mais **le schéma de corps publié ne liste que
+      `text`**, et l'exemple cURL officiel n'envoie que `text`. Le corps de la requête s'en tient
+      donc à `text` ; les deux autres champs sont documentés dans la table de la requête comme
+      mentionnés en prose seulement.
+  - info:
+      name: Tags
+      type: folder
+      seq: 5
+      description: Étiquettes colorées pour organiser les mots-clés suivis et filtrer les statistiques.
+    items:
+      - info:
+          name: Get all tags
+          type: http
+          seq: 1
+          description: Tous les tags du compte, toutes trackings confondues, le plus récent d'abord.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/tags"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all tags
+
+          `GET /serpwatcher/tags`
+
+          Retourne **tous les tags de mots-clés du compte, toutes trackings confondues**, triés par
+          date de création décroissante.
+
+          Les tags sont des étiquettes colorées servant à organiser les mots-clés suivis et à filtrer
+          les statistiques de positionnement.
+
+          Pour ne lister que les tags d'un tracking précis, utilise `Get all tags for tracking`
+          (`GET /serpwatcher/trackings/{tracking_id}/tags`).
+
+          ## Paramètres
+
+          Aucun — ni path, ni query, ni corps.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "name": "string",
+            "color": "string",
+            "created_at": "string"
+          }
+          ```
+
+          Chaque tag reste rattaché à un `tracking_id` : c'est bien une vue transversale sur des tags
+          qui, individuellement, appartiennent à un tracking.
+
+          > Comme ailleurs dans cette API, le schéma publié est un **objet unique** pour un endpoint de
+          > liste, et **ne contient aucun champ d'identifiant** — alors qu'un `tag_id` est justement
+          > requis par le `DELETE` et le `PUT` du dossier. Le nom du champ portant l'id d'un tag n'est
+          > pas documenté.
+
+          > Le format attendu de `color` (nom, code hexadécimal, index de palette) n'est pas publié
+          > non plus.
+      - info:
+          name: Get all tags for tracking
+          type: http
+          seq: 2
+          description: Tags rattachés à un tracking précis, le plus récent d'abord.
+        http:
+          method: GET
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get all tags for tracking
+
+          `GET /serpwatcher/trackings/{tracking_id}/tags`
+
+          Retourne les tags rattachés à **un seul tracking**, triés par date de création décroissante.
+          Pour une liste transversale au compte, utilise `Get all tags` (`GET /serpwatcher/tags`).
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+
+          Aucun paramètre de query documenté, aucun corps.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "name": "string",
+            "color": "string",
+            "created_at": "string"
+          }
+          ```
+
+          Schéma identique à celui de `Get all tags`.
+
+          ## ⚠️ Attention au partage de path avec le DELETE
+
+          Ce path est **le même que celui de `Deletes tag from tracking`** — seul le verbe change. Le
+          `DELETE` ajoute par-dessus un query param `?tag_id=…`. Si tu dupliques cette requête pour en
+          faire une suppression, n'oublie pas ce paramètre : sans lui, la cible du DELETE serait
+          ambiguë.
+
+          ## Prérequis
+
+          La documentation mentionne une clé API valide, ce qui est vrai partout. La formulation
+          laisse aussi entendre qu'un **tracking actif** est nécessaire, mais ce point est **déduit
+          du texte, pas affirmé explicitement** — le comportement sur un tracking supprimé (soft-delete)
+          n'est pas documenté.
+      - info:
+          name: Create new tag for tracking
+          type: http
+          seq: 3
+          description: Crée un tag sur un tracking. Seule création de la collection documentée en 201.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "name": "Priorité haute",
+                "color": "#e11d48"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "201"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Create new tag for tracking
+
+          `POST /serpwatcher/trackings/{tracking_id}/tags`
+
+          Crée un nouveau tag sur un tracking. Une fois créé, le tag s'attache aux mots-clés suivis
+          via `Assign tracking with tag`
+          (`POST /serpwatcher/trackings/{tracking_id}/tags/assign`).
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+
+          ## Corps
+
+          | Champ   | Type   | Requis | Description         |
+          | ------- | ------ | ------ | ------------------- |
+          | `name`  | string | oui    | Libellé du tag      |
+          | `color` | string | oui    | Couleur du tag      |
+
+          > **Le format attendu de `color` n'est pas documenté** : ni valeurs autorisées, ni exemple
+          > concret (l'exemple officiel se contente de `"string"`). Le code hexadécimal utilisé
+          > ci-contre est une supposition raisonnable, pas une valeur confirmée par la documentation.
+          > Si l'API la refuse, essaie un nom de couleur ou un index de palette.
+
+          ## ⚠️ Code de succès `201`, cas unique dans la collection
+
+          Cet endpoint est documenté avec un **`201 Created`**, alors que **toutes les autres créations
+          de l'API SERPWatcher sont documentées en `200`** : tracking, trackings multiples, mot-clé
+          suivi, rapport, annotation.
+
+          Deux lectures possibles, et la documentation ne permet pas de trancher :
+
+          - c'est **intentionnel et correct** — une création de ressource répond `201`, et ce sont les
+            autres endpoints qui sont mal codés ;
+          - c'est une **erreur de leur documentation** sur cette page précise.
+
+          L'assertion de cette requête reprend **le code documenté ici**, soit `201`, sans
+          uniformisation avec le reste de la collection. Si elle échoue avec un `200`, c'est la
+          documentation Mangools qui est en cause.
+
+          ## Réponse
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "name": "string",
+            "color": "string",
+            "created_at": "string"
+          }
+          ```
+
+          **Aucun champ d'identifiant n'apparaît dans le schéma publié**, alors qu'il faut bien un
+          `tag_id` pour alimenter `{{tagId}}` et appeler le `DELETE`, le `PUT` et les
+          assignations. Le nom de ce champ n'est documenté nulle part.
+      - info:
+          name: Updates tag
+          type: http
+          seq: 4
+          description: Renomme ou recolore un tag. Ici tag_id est un PATH param — voir la note. Réponse 204.
+        http:
+          method: PUT
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/:tag_id"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: tag_id
+              value: "{{tagId}}"
+              type: path
+              description: ID du tag à modifier. Obligatoire. Attention — sur le DELETE du même dossier, tag_id est un paramètre de QUERY, pas de path.
+          body:
+            type: json
+            data: |-
+              {
+                "name": "Priorité haute",
+                "color": "#e11d48"
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Updates tag
+
+          `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}`
+
+          Met à jour un tag existant — son `name` et/ou sa `color`. Le changement est répercuté partout
+          où le tag est affiché : listes de mots-clés, statistiques, rapports email.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+          | `tag_id`      | **path**    | string | oui    | Tag ID      |
+
+          ## ⚠️ `tag_id` en path ici, en query sur le DELETE
+
+          C'est l'incohérence de design la plus visible de l'API SERPWatcher :
+
+          | Requête | Path documenté | Emplacement de `tag_id` |
+          | ------- | -------------- | ----------------------- |
+          | `Updates tag` (celle-ci) | `PUT …/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+          | `Deletes tag from tracking` | `DELETE …/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+
+          Ce n'est pas une erreur de documentation ni une divergence entre l'index et les pages de
+          détail : les deux formes sont cohérentes avec leurs exemples cURL respectifs. C'est l'API
+          elle-même qui est incohérente. Chaque requête de cette collection respecte la forme
+          documentée pour son endpoint — ne les uniformise pas.
+
+          ## Corps
+
+          | Champ   | Type   | Requis        | Description    |
+          | ------- | ------ | ------------- | -------------- |
+          | `name`  | string | non documenté | Libellé du tag |
+          | `color` | string | non documenté | Couleur du tag |
+
+          Le caractère obligatoire n'est publié pour aucun des deux. La formulation « son `name`
+          et/ou sa `color` » suggère que les deux sont **optionnels individuellement**, avec au moins
+          un requis — mais ce n'est pas affirmé.
+
+          Comme à la création, **le format attendu de `color` n'est pas documenté**.
+
+          ## ⚠️ Réponse contradictoire dans la documentation
+
+          La description annonce explicitement **204 No Content**, mais la page publie **aussi** un
+          corps de réponse JSON (le schéma de l'objet Tag). Les deux sont incompatibles.
+
+          Il s'agit vraisemblablement d'une réutilisation automatique du schéma de la ressource par
+          leur générateur, pas d'une réponse réelle. L'assertion de cette requête retient donc le
+          **`204` annoncé en toutes lettres par la description**, qui est la source la plus explicite.
+      - info:
+          name: Deletes tag from tracking
+          type: http
+          seq: 5
+          description: ⚠️ Destructif — supprime un tag et le retire de tous les mots-clés qui le portent. Ici tag_id est un QUERY param. Réponse 200.
+        http:
+          method: DELETE
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags?tag_id={{tagId}}"
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+            - name: tag_id
+              value: "{{tagId}}"
+              type: query
+              description: ID du tag à supprimer. Obligatoire. Attention — c'est bien un paramètre de QUERY sur cet endpoint, alors que le PUT du même dossier le prend en paramètre de path.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # ⚠️ Deletes tag from tracking
+
+          `DELETE /serpwatcher/trackings/{tracking_id}/tags?tag_id={tag_id}`
+
+          **Requête destructrice.** Supprime un tag d'un tracking. Une fois supprimé, le tag est
+          **également retiré de tous les mots-clés suivis qui le référencent** — l'effet dépasse donc
+          le seul objet Tag.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Défaut        | Description             |
+          | ------------- | ----------- | ------ | ------ | ------------- | ----------------------- |
+          | `tracking_id` | path        | string | oui    | —             | Tracking ID             |
+          | `tag_id`      | **query**   | string | oui    | non documenté | ID du tag à supprimer   |
+
+          Aucun corps de requête.
+
+          ## ⚠️ `tag_id` en query ici, en path sur le PUT
+
+          | Requête | Path documenté | Emplacement de `tag_id` |
+          | ------- | -------------- | ----------------------- |
+          | `Deletes tag from tracking` (celle-ci) | `DELETE …/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+          | `Updates tag` | `PUT …/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+
+          Ce n'est **pas** une divergence entre la table d'index et la page de détail : l'index affiche
+          bien `/serpwatcher/trackings/{tracking_id}/tags` sans `{tag_id}` pour ce DELETE, et l'exemple
+          cURL officiel confirme `?tag_id=string`. C'est une **incohérence de design de l'API**, pas
+          une erreur de documentation.
+
+          Conséquence pratique : sans `tag_id`, la requête vise le même path que
+          `Get all tags for tracking` avec un verbe destructeur et une cible indéterminée. Le
+          paramètre est donc actif dans cette requête, jamais désactivé.
+
+          ## Réponse
+
+          **`200`** avec le corps de l'objet Tag supprimé — et non `204`, contrairement aux
+          suppressions de tracking, de rapport et d'annotation :
+
+          ```json
+          {
+            "user_id": "string",
+            "tracking_id": "string",
+            "name": "string",
+            "color": "string",
+            "created_at": "string"
+          }
+          ```
+
+          ## Réserve
+
+          **Aucun soft-delete ni endpoint de restauration n'est mentionné** pour les tags. À traiter
+          comme définitive — d'autant que l'opération se propage à tous les mots-clés taggés.
+      - info:
+          name: Assign tracking with tag
+          type: http
+          seq: 6
+          description: Attache un ou plusieurs tags à un ou plusieurs mots-clés suivis. Réponse 204.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/assign"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "keyword_ids": [
+                  "{{trackedKeywordId}}"
+                ],
+                "tag_ids": [
+                  "{{tagId}}"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "204"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Assign tracking with tag
+
+          `POST /serpwatcher/trackings/{tracking_id}/tags/assign`
+
+          Attache **un ou plusieurs tags à un ou plusieurs mots-clés suivis** en un seul appel.
+
+          Les assignations existantes sont **préservées** : les tags fournis sont fusionnés avec
+          l'ensemble courant, sans créer de doublon. L'opération est donc idempotente.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+
+          Aucun paramètre de query.
+
+          ## Corps
+
+          | Champ         | Type            | Requis | Description                       |
+          | ------------- | --------------- | ------ | --------------------------------- |
+          | `keyword_ids` | array\<string\> | oui    | IDs de **mots-clés suivis**       |
+          | `tag_ids`     | array\<string\> | oui    | IDs de tags à attacher            |
+
+          Les deux champs sont explicitement requis. Aucune contrainte de taille n'est publiée, et la
+          documentation ne dit pas ce qu'il advient d'un id inexistant dans l'une ou l'autre liste.
+
+          > Malgré son nom (`keyword_ids`), le champ attend des **ids de mots-clés suivis**
+          > (`tracked keyword IDs`), comme le précise la description. Le dossier
+          > `tracked-keywords` utilise pour la même notion le nom `tracked_keyword_ids` sur le DELETE
+          > et `tag_ids` pour les tags à la création : trois conventions coexistent dans cette API.
+
+          ## ⚠️ Réponse `204`, contre `200` pour son jumeau
+
+          Cet endpoint est documenté avec un **`204 No Content`**, sans corps, alors que son jumeau
+          strictement symétrique `Unassign tag from tracking` est documenté avec un **`200`** et le
+          corps `{}`.
+
+          Les deux endpoints ont le même path préfixe, le même corps de requête et une sémantique
+          miroir : rien ne justifie fonctionnellement cette divergence. L'assertion de chaque requête
+          reprend néanmoins **le code documenté pour son propre endpoint**, sans uniformisation.
+      - info:
+          name: Unassign tag from tracking
+          type: http
+          seq: 7
+          description: Détache un ou plusieurs tags de mots-clés suivis. Réponse 200 avec corps vide {}.
+        http:
+          method: POST
+          url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags/unassign"
+          headers:
+            - name: Content-Type
+              value: application/json
+          params:
+            - name: tracking_id
+              value: "{{trackingId}}"
+              type: path
+              description: ID du tracking. Obligatoire.
+          body:
+            type: json
+            data: |-
+              {
+                "keyword_ids": [
+                  "{{trackedKeywordId}}"
+                ],
+                "tag_ids": [
+                  "{{tagId}}"
+                ]
+              }
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Unassign tag from tracking
+
+          `POST /serpwatcher/trackings/{tracking_id}/tags/unassign`
+
+          Détache **un ou plusieurs tags de un ou plusieurs mots-clés suivis** en un seul appel.
+
+          Les tags qui ne sont pas assignés au moment de l'appel sont **ignorés silencieusement** :
+          l'opération est idempotente et ne renvoie pas d'erreur pour une assignation absente.
+
+          L'opération ne supprime **pas** le tag lui-même — pour cela, voir la requête destructrice
+          `Deletes tag from tracking`.
+
+          ## Paramètres
+
+          | Nom           | Emplacement | Type   | Requis | Description |
+          | ------------- | ----------- | ------ | ------ | ----------- |
+          | `tracking_id` | path        | string | oui    | Tracking ID |
+
+          Aucun paramètre de query.
+
+          ## Corps
+
+          | Champ         | Type            | Requis | Description                 |
+          | ------------- | --------------- | ------ | --------------------------- |
+          | `keyword_ids` | array\<string\> | oui    | IDs de **mots-clés suivis** |
+          | `tag_ids`     | array\<string\> | oui    | IDs de tags à détacher      |
+
+          Corps strictement identique à celui de `Assign tracking with tag`.
+
+          ## ⚠️ Réponse `200`, contre `204` pour son jumeau
+
+          Cet endpoint est documenté avec un **`200`** et le corps :
+
+          ```json
+          {}
+          ```
+
+          …alors que son jumeau symétrique `Assign tracking with tag` est documenté avec un **`204`**
+          sans corps. Un corps `{}` renvoyé en `200` est par ailleurs sémantiquement équivalent à un
+          `204` : la divergence est vraisemblablement accidentelle côté implémentation ou côté
+          documentation.
+
+          L'assertion de cette requête reprend **le code documenté ici**, soit `200`. Si elle échoue
+          avec un `204`, c'est la documentation Mangools qui est en cause, pas la collection.
+    docs: |-
+      Les *tags* sont des étiquettes colorées (`name` + `color`) utilisées pour organiser les
+      mots-clés suivis et filtrer les statistiques de positionnement.
+
+      ## Portée
+
+      | Requête | Portée |
+      | ------- | ------ |
+      | `Get all tags` | Tous les tags du compte, toutes trackings confondues |
+      | `Get all tags for tracking` | Tags d'un seul tracking |
+
+      Un tag se crée sur un tracking, puis s'attache aux mots-clés suivis via
+      `Assign tracking with tag`. `assign` fusionne avec les assignations existantes (pas de
+      doublon) ; `unassign` ignore silencieusement les tags non assignés.
+
+      ## ⚠️ `tag_id` change d'emplacement selon le verbe
+
+      C'est l'incohérence de design la plus visible de l'API SERPWatcher :
+
+      | Requête | Path | Emplacement de `tag_id` |
+      | ------- | ---- | ----------------------- |
+      | `Deletes tag from tracking` | `DELETE /serpwatcher/trackings/{tracking_id}/tags` | **query param** `?tag_id=…` |
+      | `Updates tag` | `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}` | **path param** |
+
+      Ce n'est pas une divergence entre la table d'index et les pages de détail : l'index affiche
+      bien `/tags` sans `{tag_id}` pour le DELETE, et l'exemple cURL confirme `?tag_id=string`.
+      Les deux requêtes de cette collection respectent donc chacune sa forme documentée.
+
+      ## ⚠️ Codes de succès incohérents dans ce dossier
+
+      | Requête | Code documenté | Commentaire |
+      | ------- | -------------- | ----------- |
+      | `Create new tag for tracking` | **201** | Seule création de toute la collection en 201 ; toutes les autres (tracking, keyword, report, annotation) sont en 200 |
+      | `Deletes tag from tracking` | **200** | Avec le corps de l'objet Tag supprimé — alors que les autres suppressions de la collection sont en 204 |
+      | `Updates tag` | **204** | La documentation annonce 204 mais publie *aussi* un corps de réponse JSON, ce qui est contradictoire |
+      | `Assign tracking with tag` | **204** | Sans corps |
+      | `Unassign tag from tracking` | **200** | Avec le corps `{}` — incohérent avec son jumeau `assign` |
+
+      Les assertions de chaque requête reprennent le code **documenté pour cet endpoint précis**,
+      sans tentative d'uniformisation. Si l'un d'eux ne passe pas à l'exécution, c'est la
+      documentation Mangools qui est en cause, pas la collection.
+  - info:
+      name: Locations
+      type: folder
+      seq: 6
+      description: Résolution des identifiants de localisation de géociblage.
+    items:
+      - info:
+          name: Get list of all locations
+          type: http
+          seq: 1
+          description: Recherche de localisations de géociblage par nom (pays, région ou ville).
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations?query=New%20York"
+          params:
+            - name: query
+              value: New York
+              type: query
+              description: Nom de la localisation recherchée — pays, région ou ville. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get list of all locations
+
+          `GET /mangools/locations`
+
+          Recherche parmi les localisations de géociblage supportées, par nom — pays, région ou ville.
+          Retourne jusqu'à **100 localisations actives** correspondantes, triées par type puis par nom.
+          Chacune porte son code pays, son nom canonique et son identifiant.
+
+          Le champ `_id` fournit le `location_id` attendu par `Create tracking` et `Create trackings`.
+
+          Endpoint **partagé** entre KWFinder, SERPChecker, SERPWatcher et AI Search Watcher — d'où le
+          namespace `/mangools/` et non `/serpwatcher/`.
+
+          ## Paramètres
+
+          | Nom     | Emplacement | Type   | Requis | Description                         |
+          | ------- | ----------- | ------ | ------ | ----------------------------------- |
+          | `query` | query       | string | oui    | Nom du lieu (pays / région / ville) |
+
+          ## Réponse `200`
+
+          ```json
+          [
+            {
+              "active": true,
+              "canonical_name": "New York, United States",
+              "code": "us",
+              "country_code": "US",
+              "created_at": 1588773715,
+              "google_domain": "google.us",
+              "label": "New York, United States",
+              "name": "New York",
+              "parent_id": 2840,
+              "status": "Active",
+              "target_type": "State",
+              "tld": "us",
+              "type": 70,
+              "_id": "21167"
+            },
+            {
+              "active": true,
+              "canonical_name": "New York, New York, United States",
+              "code": "us",
+              "country_code": "US",
+              "created_at": 1588773715,
+              "google_domain": "google.us",
+              "label": "New York, New York, United States",
+              "name": "New York",
+              "parent_id": 21167,
+              "status": "Active",
+              "target_type": "City",
+              "tld": "us",
+              "type": 92,
+              "_id": 1023191
+            }
+          ]
+          ```
+
+          `parent_id` permet de reconstituer la hiérarchie : la ville de New York a pour parent l'État
+          de New York (`21167`), lui-même enfant des États-Unis (`2840`).
+
+          > Le champ `_id` est retourné tantôt comme **chaîne** (`"21167"`), tantôt comme **entier**
+          > (`1023191`) dans l'exemple officiel de Mangools, au sein d'une même réponse. Prévois les
+          > deux côté client.
+
+          Les identifiants suivent la nomenclature
+          [geotargeting Google Ads](https://developers.google.com/google-ads/api/data/geotargets),
+          à laquelle la documentation renvoie pour la référence complète.
+      - info:
+          name: Get detail of location
+          type: http
+          seq: 2
+          description: Résout une localisation de géociblage à partir de son identifiant.
+        http:
+          method: GET
+          url: "{{baseUrl}}/mangools/locations/:location"
+          params:
+            - name: location
+              value: "21167"
+              type: path
+              description: Location ID à résoudre. Obligatoire. 21167 correspond à l'État de New York dans l'exemple officiel de Mangools.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get detail of location
+
+          `GET /mangools/locations/{location}`
+
+          Résout une seule localisation de géociblage à partir de son identifiant : nom canonique,
+          code pays et hiérarchie.
+
+          Les `location_id` sont **communs à KWFinder, SERPChecker, SERPWatcher et
+          AI Search Watcher** — d'où le namespace `/mangools/` et non `/serpwatcher/`.
+
+          ## Paramètres
+
+          | Nom        | Emplacement | Type   | Requis | Description             |
+          | ---------- | ----------- | ------ | ------ | ----------------------- |
+          | `location` | path        | string | oui    | Location ID à résoudre  |
+
+          Noter que le paramètre s'appelle `location` et non `location_id`, alors que c'est bien un
+          identifiant — et que c'est sous le nom `location_id` qu'il est passé à `Create tracking`.
+
+          ## Réponse `200`
+
+          ```json
+          {
+            "active": true,
+            "canonical_name": "New York, United States",
+            "code": "us",
+            "country_code": "US",
+            "created_at": 1588773715,
+            "google_domain": "google.us",
+            "label": "New York, United States",
+            "name": "New York",
+            "parent_id": 2840,
+            "status": "Active",
+            "target_type": "State",
+            "tld": "us",
+            "type": 70,
+            "_id": "21167"
+          }
+          ```
+
+          Même schéma d'élément que `Get list of all locations`, hors tableau.
+
+          ## Codes d'erreur
+
+          **`404`** pour un identifiant de localisation non reconnu.
+    docs: |-
+      Ces deux endpoints résolvent les `location_id` attendus à la création d'un tracking.
+
+      ## Namespace `mangools`, pas `serpwatcher`
+
+      Leurs paths sont `/mangools/locations` et `/mangools/locations/{location}`, alors que tout
+      le reste de la collection est sous `/serpwatcher/…`. Ce n'est pas une erreur de la
+      documentation : l'endpoint est **partagé** entre KWFinder, SERPChecker, SERPWatcher et
+      AI Search Watcher, et les `location_id` sont communs aux quatre produits.
+
+      Les identifiants suivent la nomenclature
+      [geotargeting Google Ads](https://developers.google.com/google-ads/api/data/geotargets).
+docs: |-
+  # Mangools SERPWatcher API
+
+  Collection couvrant les **28 endpoints** documentés sur
+  <https://apidocs.mangools.com/serpwatcher/>.
+
+  SERPWatcher est le rank tracker de Mangools : un *tracking* associe un domaine, une
+  localisation et une plateforme, puis suit quotidiennement la position d'une liste de
+  mots-clés.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  > Plusieurs exemples cURL de la documentation n'affichent pas le header `x-access-token`
+  > alors que l'authentification est requise partout. C'est une omission de leur doc, pas une
+  > route publique.
+
+  ## Organisation
+
+  | Dossier | Endpoints | Contenu |
+  | ------- | --------- | ------- |
+  | `trackings` | 8 | CRUD des trackings, détail, statistiques, création en masse |
+  | `tracked-keywords` | 4 | Mots-clés suivis d'un tracking |
+  | `reports` | 4 | Rapports email planifiés et alertes de changement de position |
+  | `annotations` | 3 | Marqueurs datés sur la timeline d'un tracking |
+  | `tags` | 7 | Étiquettes colorées, assignation aux mots-clés suivis |
+  | `locations` | 2 | Résolution des `location_id` (endpoint partagé `/mangools/…`) |
+
+  ## Flux typique
+
+  1. `Get list of all locations` → récupère un `location_id`.
+  2. `Create tracking` → crée le tracking, reporte son id dans `{{trackingId}}`.
+  3. `Get tracking detail and its keywords` puis `Get detail of tracking (stats)` → lis les
+     positions et les statistiques agrégées.
+  4. `Create new tag for tracking` puis `Assign tracking with tag` → organise les mots-clés.
+
+  Les variables `{{trackingId}}`, `{{trackedKeywordId}}`, `{{reportId}}`, `{{annotationId}}`
+  et `{{tagId}}` de l'environnement **Mangools** servent de porte-greffe entre les requêtes.
+
+  ## ⚠️ Requêtes destructrices
+
+  Cinq requêtes suppriment des données du compte : `Remove tracking`,
+  `Remove keyword from tracking`, `Remove report`, `Remove annotation` et
+  `Deletes tag from tracking`. Ne lance pas la collection entière avec `bru run` sans y penser.
+
+  Les deux premières sont documentées comme des **soft-deletes** — voir plus bas.
+
+  ## Écarts et réserves sur la documentation
+
+  Contrairement à KWFinder, **aucun écart de path** n'a été relevé entre la table d'index
+  Mangools et les pages de détail : les 28 paths concordent. En revanche :
+
+  - **`tag_id` change d'emplacement selon le verbe.** Sur
+    `DELETE /serpwatcher/trackings/{tracking_id}/tags` c'est un **query param**
+    (`?tag_id=…`) ; sur `PUT /serpwatcher/trackings/{tracking_id}/tags/{tag_id}` c'est un
+    **path param**. Incohérence de design de l'API, pas d'erreur de doc — chaque requête de
+    cette collection respecte la forme documentée pour son endpoint.
+  - **Codes de succès hétérogènes entre endpoints jumeaux.** La création de tag est
+    documentée en `201` alors que toutes les autres créations (tracking, keyword, report,
+    annotation) sont en `200`. `tags/assign` est documenté en `204` alors que son jumeau
+    `tags/unassign` est documenté en `200` avec le corps `{}`. Les assertions de cette
+    collection reprennent le code documenté endpoint par endpoint, sans uniformisation.
+  - **Deux endpoints de restauration mentionnés en prose mais absents de la table d'index** :
+    `POST /serpwatcher/trackings/{tracking_id}/restore` et
+    `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore`. Ils ne sont pas
+    formellement documentés (ni paramètres, ni réponse, ni code de statut) : **aucune requête
+    n'a été créée pour eux**. Voir les `docs` des dossiers `trackings` et `tracked-keywords`.
+  - **Deux réponses `200` non publiées verbatim** : `GET /serpwatcher/trackings/{tracking_id}/detail`
+    et `GET /serpwatcher/trackings/{tracking_id}/tracked-keywords/{tracked_keyword_id}`. La
+    documentation les décrit en prose sans reproduire le JSON. Cette collection ne fabrique
+    pas de schéma de remplacement.
+  - **Corps de `PUT /serpwatcher/trackings/{tracking_id}` non publié.** Seuls les noms de
+    champs `domain` et `place_id` apparaissent, en prose.
+  - **`/mangools/locations` est dans le namespace `mangools`, pas `serpwatcher`.** C'est
+    voulu : l'endpoint est partagé entre KWFinder, SERPChecker, SERPWatcher et
+    AI Search Watcher.
+
+  ## Crédits
+
+  **Aucune des 28 pages ne documente de décompte de crédits ni de quota.** Aucune mention du
+  type « counted towards your X limit » n'apparaît sur le produit SERPWatcher. Absence de
+  mention ne vaut pas gratuité garantie : vérifie ta consommation avec `GET /kwfinder/limits`.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `403` permissions insuffisantes
+  · `404` ressource introuvable · `409` conflit (doublon domaine/localisation/plateforme)
+  · `429` rate limit · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

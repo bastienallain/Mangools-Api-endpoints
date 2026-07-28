@@ -1,0 +1,48 @@
+info:
+  name: Trackings
+  type: folder
+  seq: 1
+  description: CRUD des campagnes de suivi de positions, détail, statistiques et création en masse.
+
+docs: |-
+  Un *tracking* est une campagne de suivi : un domaine, une localisation (`location_id`) et
+  une plateforme (`platform_id`), plus une liste de mots-clés suivis quotidiennement.
+
+  ## Ordre d'utilisation
+
+  1. `Create tracking` (ou `Create trackings` pour plusieurs combinaisons localisation ×
+     plateforme d'un coup) → reporte l'identifiant obtenu dans `{{trackingId}}`.
+  2. `Get tracking detail and its keywords` pour la liste des mots-clés,
+     `Get detail of tracking (stats)` pour les statistiques agrégées et l'historique.
+  3. `Ability to change tracking domain, location` pour corriger le domaine ou la
+     configuration SEO local.
+
+  À la création, les mots-clés sont mis en file d'attente pour crawl SERP et des rapports
+  email hebdomadaire et mensuel sont générés automatiquement.
+
+  ## Deux endpoints à ne pas confondre
+
+  | Requête | Endpoint | Note |
+  | ------- | -------- | ---- |
+  | `Get detail of tracking (legacy)` | `GET /serpwatcher/trackings/{tracking_id}` | Legacy, conservé pour rétrocompatibilité |
+  | `Get tracking detail and its keywords` | `GET /serpwatcher/trackings/{tracking_id}/detail` | À privilégier pour toute nouvelle intégration |
+
+  ## Conflits `409`
+
+  `Create tracking`, `Create trackings` et le `PUT` de mise à jour retournent **409** quand la
+  combinaison domaine / localisation / plateforme existe déjà sur un tracking actif. Pour
+  `Create trackings`, les combinaisons déjà existantes sont ignorées silencieusement ; le 409
+  n'arrive que si **toutes** existent déjà.
+
+  ## ⚠️ Endpoint de restauration non documenté
+
+  La page « Remove tracking » indique en prose qu'un tracking supprimé peut être ramené via
+  `POST /serpwatcher/trackings/{tracking_id}/restore` — c'est donc un **soft-delete**.
+
+  Cet endpoint **n'apparaît pas dans la table d'index de la documentation** et ne dispose
+  d'aucune page de détail : ni paramètres, ni corps, ni code de statut de succès ne sont
+  publiés. Il existe donc *probablement*, mais rien n'est documenté formellement à son sujet.
+
+  **Aucune requête n'a été créée pour lui dans cette collection**, pour ne pas donner
+  l'apparence d'un contrat d'API là où il n'y en a pas. Si tu en as besoin, teste-le
+  manuellement.

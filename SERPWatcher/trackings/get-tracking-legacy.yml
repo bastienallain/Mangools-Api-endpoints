@@ -1,0 +1,72 @@
+info:
+  name: Get detail of tracking (legacy)
+  type: http
+  seq: 3
+  description: Endpoint historique conservé pour rétrocompatibilité — préférer le /detail moderne.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id"
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+    - name: from
+      value: "2026-01-01"
+      type: query
+      description: Filtre de date de début. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+    - name: to
+      value: "2026-01-31"
+      type: query
+      description: Filtre de date de fin. Optionnel, aucun défaut ni format documenté.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get detail of tracking (legacy)
+
+  `GET /serpwatcher/trackings/{tracking_id}`
+
+  **Endpoint legacy, conservé pour rétrocompatibilité.** La documentation Mangools recommande
+  explicitement d'utiliser les endpoints modernes pour toute nouvelle implémentation —
+  concrètement `Get tracking detail and its keywords`
+  (`GET /serpwatcher/trackings/{tracking_id}/detail`) et
+  `Get detail of tracking (stats)` (`POST /serpwatcher/trackings/{tracking_id}/stats`).
+
+  Il est inclus dans cette collection pour couvrir les 28 endpoints documentés, pas parce
+  qu'il est recommandé.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Défaut        | Description             |
+  | ------------- | ----------- | ------ | ------ | ------------- | ----------------------- |
+  | `tracking_id` | path        | string | oui    | —             | ID du tracking          |
+  | `from`        | query       | string | non    | non documenté | Filtre de date de début |
+  | `to`          | query       | string | non    | non documenté | Filtre de date de fin   |
+
+  ## Réponse `200`
+
+  ```json
+  {
+    "user_id": "string",
+    "domain": "string",
+    "location_id": "string",
+    "location": "string",
+    "platform_id": "string",
+    "created_at": "string"
+  }
+  ```
+
+  Schéma identique à celui de `Get all trackings` — et, comme lui, **sans champ
+  d'identifiant** et sans les mots-clés suivis, d'où la recommandation de passer au `/detail`.

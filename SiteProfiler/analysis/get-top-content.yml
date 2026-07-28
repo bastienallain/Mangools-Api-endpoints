@@ -1,0 +1,45 @@
+info:
+  name: Get top content
+  type: http
+  seq: 3
+  description: Pages les plus performantes d'un domaine. Nécessite un overview récent.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/siteprofiler/top-content?url={{targetUrl}}"
+  params:
+    - name: url
+      value: "{{targetUrl}}"
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get top content
+
+  `GET /siteprofiler/top-content`
+
+  Pages les plus performantes de l'URL ou du domaine cible. Chaque entrée porte son
+  `citationFlow`, `trustFlow`, `refDomains`, `extBackLinks` et ses métriques Facebook.
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description                  |
+  | ----- | ------ | ------ | ---------------------------- |
+  | `url` | string | oui    | URL / domaine / sous-domaine |
+
+  Aucun paramètre de tri, de limite ou de pagination n'est documenté.
+
+  ## Prérequis
+
+  Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+  overview récent, l'endpoint répond `429 Not in history`.

@@ -1,0 +1,32 @@
+info:
+  name: Tracked keywords
+  type: folder
+  seq: 2
+  description: Mots-clés suivis à l'intérieur d'un tracking — liste, détail, ajout, retrait.
+
+docs: |-
+  Les *tracked keywords* sont les mots-clés dont un tracking suit la position au quotidien.
+  Chacun porte son texte, sa position courante, son volume de recherche et ses tags.
+
+  ## Deux niveaux de lecture
+
+  | Requête | Contenu |
+  | ------- | ------- |
+  | `Get all tracked keywords` | Liste du tracking, enrichie du volume de recherche et du volume mensuel |
+  | `Get tracked keywords in tracking list` | Détail complet d'**un** mot-clé : URLs classées (organique, Map Pack, Featured Snippet), séries de positions journalières, volume courant et précédent, lien de preview SERP, tags |
+
+  Ajouter un mot-clé déjà suivi ne le duplique pas : ses tags sont étendus à la place.
+
+  ## ⚠️ Endpoint de restauration non documenté
+
+  La page « Remove keyword from tracking » indique en prose que les mots-clés retirés ne sont
+  pas supprimés définitivement et peuvent être ramenés via
+  `POST /serpwatcher/trackings/{tracking_id}/tracked-keywords/restore` — c'est donc un
+  **soft-delete**.
+
+  Cet endpoint **n'apparaît pas dans la table d'index de la documentation** et n'a pas de page
+  de détail : ni paramètres, ni corps, ni code de succès ne sont publiés. Il existe
+  *probablement*, mais rien n'est documenté formellement.
+
+  **Aucune requête n'a été créée pour lui dans cette collection.** Teste-le manuellement si tu
+  en as besoin.

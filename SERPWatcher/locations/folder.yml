@@ -1,0 +1,18 @@
+info:
+  name: Locations
+  type: folder
+  seq: 6
+  description: Résolution des identifiants de localisation de géociblage.
+
+docs: |-
+  Ces deux endpoints résolvent les `location_id` attendus à la création d'un tracking.
+
+  ## Namespace `mangools`, pas `serpwatcher`
+
+  Leurs paths sont `/mangools/locations` et `/mangools/locations/{location}`, alors que tout
+  le reste de la collection est sous `/serpwatcher/…`. Ce n'est pas une erreur de la
+  documentation : l'endpoint est **partagé** entre KWFinder, SERPChecker, SERPWatcher et
+  AI Search Watcher, et les `location_id` sont communs aux quatre produits.
+
+  Les identifiants suivent la nomenclature
+  [geotargeting Google Ads](https://developers.google.com/google-ads/api/data/geotargets).

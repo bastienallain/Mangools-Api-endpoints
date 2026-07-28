@@ -1,0 +1,12 @@
+info:
+  name: Account
+  type: folder
+  seq: 4
+  description: Historique des recherches de backlinks du compte.
+
+docs: |-
+  Un seul endpoint, et un path que la table d'index de Mangools donne faux : elle affiche
+  `/siteprofiler/requests` pour « Get latest used requests », alors que la page de détail et
+  son exemple cURL confirment `/linkminer/requests`. C'est cette dernière forme qui est
+  utilisée ici. Erreur strictement identique à celles déjà relevées sur KWFinder et
+  SERPChecker.

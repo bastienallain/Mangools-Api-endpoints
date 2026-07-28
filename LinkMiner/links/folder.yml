@@ -1,0 +1,17 @@
+info:
+  name: Links
+  type: folder
+  seq: 1
+  description: Profil de backlinks d'une cible et métriques agrégées de cette cible.
+
+docs: |-
+  Cœur de LinkMiner. `links` retourne les backlinks page par page (500 max) ;
+  `url-metrics` retourne les métriques Majestic de la cible.
+
+  Les deux endpoints décomptent le quota **Backlink rows**. `links` le réduit
+  proportionnellement au nombre de liens retournés — commence par `page=0` et
+  `links_per_domain=1` avant d'élargir.
+
+  Le champ `_id` d'un lien retourné ici est le `link_id` attendu par
+  `PATCH /linkminer/favorite-links/{link_id}` (dossier « Favorites ») — reporte-le dans la
+  variable d'environnement `{{linkId}}`.

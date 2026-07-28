@@ -1,0 +1,375 @@
+opencollection: "1.0.0"
+info:
+  name: Mangools SiteProfiler API
+  summary: Intelligence SEO au niveau domaine — autorité, audience, backlinks, top content, concurrents.
+  version: "3"
+bundled: true
+config:
+  environments:
+    - name: Mangools
+      color: "#0ea5e9"
+      variables:
+        - name: baseUrl
+          value: https://api.mangools.com/v3
+          description: Racine de l'API Mangools v3.
+        - name: apiKey
+          secret: true
+          type: string
+          description: Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token. Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce fichier, qui peut donc être commité sans risque.
+        - name: targetUrl
+          value: mangools.com
+          description: URL / domaine / sous-domaine analysé. Partagée par les 5 endpoints d'analyse, pour n'avoir à la changer qu'à un seul endroit.
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+items:
+  - info:
+      name: Overview
+      type: folder
+      seq: 1
+      description: Point d'entrée obligatoire — à lancer avant tout endpoint du dossier Analysis.
+    items:
+      - info:
+          name: Get URL metrics overview
+          type: http
+          seq: 1
+          description: Autorité, Citation/Trust Flow et TopRank d'une URL, avec historique.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/overview?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get URL metrics overview
+
+          `GET /siteprofiler/overview`
+
+          Métriques détaillées pour une URL, un domaine ou un sous-domaine : Domain Authority et Page
+          Authority (Moz), Citation Flow et Trust Flow (Majestic), classements TopRank avec historique
+          (depuis 2016 quand la donnée existe), IPs référentes et partages Facebook avec leur
+          historique.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description                  |
+          | ----- | ------ | ------ | ---------------------------- |
+          | `url` | string | oui    | URL / domaine / sous-domaine |
+
+          ## Rôle dans la collection
+
+          **À appeler en premier.** Les endpoints `audience`, `backlink-profile`, `top-content` et
+          `competitors` exigent un appel `overview` sur la même URL dans les 24 h précédentes, sinon
+          ils répondent `429 Not in history`.
+
+          ## Crédits
+
+          Non documenté sur la page. Le compte expose un quota `sp-overview` (via
+          `GET /kwfinder/limits`) qui correspond vraisemblablement à cet endpoint — Mangools ne le
+          confirme nulle part.
+    docs: |-
+      `overview` est la porte d'entrée de SiteProfiler. Les quatre endpoints du dossier
+      « Analysis » exigent un appel `overview` sur la même URL dans les 24 h qui précèdent,
+      faute de quoi ils répondent `429 Not in history`.
+
+      Change l'URL analysée via la variable d'environnement `{{targetUrl}}` : les cinq endpoints
+      d'analyse la partagent.
+  - info:
+      name: Analysis
+      type: folder
+      seq: 2
+      description: Audience, backlinks, top content et concurrents — nécessitent un overview récent.
+    items:
+      - info:
+          name: Get audience
+          type: http
+          seq: 1
+          description: Métriques d'audience d'une URL. Nécessite un overview récent.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/audience?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get audience
+
+          `GET /siteprofiler/audience`
+
+          Métriques d'audience pour l'URL cible.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description                  |
+          | ----- | ------ | ------ | ---------------------------- |
+          | `url` | string | oui    | URL / domaine / sous-domaine |
+
+          ## Prérequis
+
+          Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+          overview récent, l'endpoint répond `429 Not in history`.
+
+          ## Réserve sur la documentation
+
+          L'exemple de réponse 200 publié par Mangools sur cette page est **strictement identique** à
+          celui de `overview` — mêmes champs `moz`, `majestic`, `rankDist`, `topRank`. Ça ressemble à
+          un copier-coller de leur côté plutôt qu'à un vrai payload « audience ». La forme réelle de
+          la réponse n'est donc pas fiable tant qu'on ne l'a pas observée en appelant l'API.
+      - info:
+          name: Get backlink profile
+          type: http
+          seq: 2
+          description: Profil de backlinks, domaines référents et ancres. Nécessite un overview récent.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/backlink-profile?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get backlink profile
+
+          `GET /siteprofiler/backlink-profile`
+
+          Profil de backlinks de l'URL cible. Quand la donnée est demandée pour un domaine, les
+          statistiques renvoyées portent sur le domaine entier.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description                  |
+          | ----- | ------ | ------ | ---------------------------- |
+          | `url` | string | oui    | URL / domaine / sous-domaine |
+
+          ## Contenu de la réponse
+
+          - `majestic` — compteurs agrégés : `ExtBackLinks`, `RefDomains`, `RefIPs`, `RefSubNets`,
+            `CitationFlow`, `TrustFlow`, ventilation par type de lien (nofollow, image, redirect,
+            supprimés…), et sous-totaux EDU/GOV.
+          - `majesticBackLinkCalendar` — liens gagnés et perdus par date.
+          - `majesticRefDomains` — domaines référents avec leur TopRank et leurs flux.
+          - `majesticAnchors` — textes d'ancre avec classification et scoring par token.
+
+          ## Prérequis
+
+          Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+          overview récent, l'endpoint répond `429 Not in history`.
+      - info:
+          name: Get top content
+          type: http
+          seq: 3
+          description: Pages les plus performantes d'un domaine. Nécessite un overview récent.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/top-content?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get top content
+
+          `GET /siteprofiler/top-content`
+
+          Pages les plus performantes de l'URL ou du domaine cible. Chaque entrée porte son
+          `citationFlow`, `trustFlow`, `refDomains`, `extBackLinks` et ses métriques Facebook.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description                  |
+          | ----- | ------ | ------ | ---------------------------- |
+          | `url` | string | oui    | URL / domaine / sous-domaine |
+
+          Aucun paramètre de tri, de limite ou de pagination n'est documenté.
+
+          ## Prérequis
+
+          Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+          overview récent, l'endpoint répond `429 Not in history`.
+      - info:
+          name: Get competitors
+          type: http
+          seq: 4
+          description: Domaines concurrents avec leur score. Nécessite un overview récent.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/competitors?url={{targetUrl}}"
+          params:
+            - name: url
+              value: "{{targetUrl}}"
+              type: query
+              description: URL / domaine / sous-domaine cible. Obligatoire.
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get competitors
+
+          `GET /siteprofiler/competitors`
+
+          Domaines concurrents de l'URL ou du domaine cible. Chaque entrée porte son `domain`, son
+          `topRank`, ses IPs référentes, ses métriques Facebook et un `score` de proximité.
+
+          ## Paramètres
+
+          | Nom   | Type   | Requis | Description                  |
+          | ----- | ------ | ------ | ---------------------------- |
+          | `url` | string | oui    | URL / domaine / sous-domaine |
+
+          ## Prérequis
+
+          Appelle `GET /siteprofiler/overview` sur la même URL dans les 24 h précédentes. Sans
+          overview récent, l'endpoint répond `429 Not in history`.
+    docs: |-
+      ⚠️ **Ces quatre endpoints exigent un appel préalable à `Get URL metrics overview` sur la
+      même URL, dans les 24 h qui précèdent.** Sans ça, ils répondent `429 Not in history` — un
+      429 qui signale un prérequis manquant, pas un dépassement de rate limit.
+
+      Tous prennent le même paramètre `url`, câblé sur la variable d'environnement `{{targetUrl}}`.
+  - info:
+      name: Account
+      type: folder
+      seq: 3
+      description: Historique des analyses SiteProfiler du compte.
+    items:
+      - info:
+          name: Get latest used requests (30 derniers jours)
+          type: http
+          seq: 1
+          description: Historique des analyses SiteProfiler effectuées sur les 30 derniers jours.
+        http:
+          method: GET
+          url: "{{baseUrl}}/siteprofiler/requests"
+          auth: inherit
+        runtime:
+          assertions:
+            - expression: res.status
+              operator: eq
+              value: "200"
+        settings:
+          encodeUrl: true
+        docs: |-
+          # Get latest used requests (last in 30 days)
+
+          `GET /siteprofiler/requests`
+
+          Historique des analyses SiteProfiler des 30 derniers jours — de quoi reconstruire un
+          panneau « analyses récentes » côté client.
+
+          Aucun paramètre : ni query, ni pagination documentée.
+
+          ## Réserve sur la documentation
+
+          Mangools documente la réponse comme un **objet unique**
+          (`{_id, owner, url, created_at}`), alors que la description parle d'un historique sur
+          30 jours, donc de plusieurs entrées. La doc ne tranche pas entre objet et tableau
+          d'objets ; prévois les deux côté client tant que tu ne l'as pas observé.
+
+          ## Prérequis
+
+          Aucun, hormis une clé API valide — cette page ne mentionne pas l'exigence d'un `overview`
+          préalable qui s'applique aux endpoints du dossier « Analysis ».
+    docs: |-
+      Introspection du compte. Sans prérequis d'appel préalable, contrairement au dossier
+      « Analysis ».
+docs: |-
+  # Mangools SiteProfiler API
+
+  Collection couvrant les 6 endpoints documentés sur <https://apidocs.mangools.com/siteprofiler/>.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## ⚠️ Ordre d'appel obligatoire
+
+  **Lance toujours `Get URL metrics overview` en premier** pour l'URL qui t'intéresse.
+
+  Les quatre endpoints du dossier « Analysis » (audience, backlink profile, top content,
+  competitors) exigent un appel `overview` sur **la même URL dans les 24 h qui précèdent**.
+  Sans ça, ils répondent `429 Not in history` — un 429 qui ne signale donc pas un rate limit
+  mais un prérequis manquant.
+
+  `Get latest used requests` n'a pas cette contrainte.
+
+  ## Endpoints
+
+  Tous sont des `GET` et prennent un unique paramètre `url` (URL, domaine ou sous-domaine).
+
+  | Endpoint | Contenu |
+  | -------- | ------- |
+  | `/siteprofiler/overview` | Domain/Page Authority, Citation & Trust Flow, TopRank et historique |
+  | `/siteprofiler/audience` | Métriques d'audience |
+  | `/siteprofiler/backlink-profile` | Profil de backlinks, domaines référents, ancres |
+  | `/siteprofiler/top-content` | Pages les plus performantes |
+  | `/siteprofiler/competitors` | Domaines concurrents |
+  | `/siteprofiler/requests` | Historique des analyses des 30 derniers jours |
+
+  ## Crédits
+
+  Aucune page de la doc SiteProfiler ne documente de décompte de crédits. Le compte expose
+  bien un quota `sp-overview` (visible via `GET /kwfinder/limits`), vraisemblablement associé
+  à `overview` — mais Mangools ne le confirme nulle part.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec
+  · `403` permissions insuffisantes · `404` ressource introuvable · `409` conflit
+  · `429` rate limit **ou** prérequis `overview` manquant · `5xx` erreur serveur.
+
+  Format du corps d'erreur, constaté en appelant l'API (Mangools ne le documente pas) :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

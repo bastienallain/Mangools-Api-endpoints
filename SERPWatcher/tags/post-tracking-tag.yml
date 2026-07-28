@@ -1,0 +1,93 @@
+info:
+  name: Create new tag for tracking
+  type: http
+  seq: 3
+  description: Crée un tag sur un tracking. Seule création de la collection documentée en 201.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/serpwatcher/trackings/:tracking_id/tags"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: tracking_id
+      value: "{{trackingId}}"
+      type: path
+      description: ID du tracking. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Priorité haute",
+        "color": "#e11d48"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Create new tag for tracking
+
+  `POST /serpwatcher/trackings/{tracking_id}/tags`
+
+  Crée un nouveau tag sur un tracking. Une fois créé, le tag s'attache aux mots-clés suivis
+  via `Assign tracking with tag`
+  (`POST /serpwatcher/trackings/{tracking_id}/tags/assign`).
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type   | Requis | Description |
+  | ------------- | ----------- | ------ | ------ | ----------- |
+  | `tracking_id` | path        | string | oui    | Tracking ID |
+
+  ## Corps
+
+  | Champ   | Type   | Requis | Description         |
+  | ------- | ------ | ------ | ------------------- |
+  | `name`  | string | oui    | Libellé du tag      |
+  | `color` | string | oui    | Couleur du tag      |
+
+  > **Le format attendu de `color` n'est pas documenté** : ni valeurs autorisées, ni exemple
+  > concret (l'exemple officiel se contente de `"string"`). Le code hexadécimal utilisé
+  > ci-contre est une supposition raisonnable, pas une valeur confirmée par la documentation.
+  > Si l'API la refuse, essaie un nom de couleur ou un index de palette.
+
+  ## ⚠️ Code de succès `201`, cas unique dans la collection
+
+  Cet endpoint est documenté avec un **`201 Created`**, alors que **toutes les autres créations
+  de l'API SERPWatcher sont documentées en `200`** : tracking, trackings multiples, mot-clé
+  suivi, rapport, annotation.
+
+  Deux lectures possibles, et la documentation ne permet pas de trancher :
+
+  - c'est **intentionnel et correct** — une création de ressource répond `201`, et ce sont les
+    autres endpoints qui sont mal codés ;
+  - c'est une **erreur de leur documentation** sur cette page précise.
+
+  L'assertion de cette requête reprend **le code documenté ici**, soit `201`, sans
+  uniformisation avec le reste de la collection. Si elle échoue avec un `200`, c'est la
+  documentation Mangools qui est en cause.
+
+  ## Réponse
+
+  ```json
+  {
+    "user_id": "string",
+    "tracking_id": "string",
+    "name": "string",
+    "color": "string",
+    "created_at": "string"
+  }
+  ```
+
+  **Aucun champ d'identifiant n'apparaît dans le schéma publié**, alors qu'il faut bien un
+  `tag_id` pour alimenter `{{tagId}}` et appeler le `DELETE`, le `PUT` et les
+  assignations. Le nom de ce champ n'est documenté nulle part.

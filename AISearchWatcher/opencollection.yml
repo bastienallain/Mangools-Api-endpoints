@@ -1,0 +1,81 @@
+info:
+  name: Mangools AI Search Watcher API
+  summary: Suivi de visibilité de marque dans les moteurs de réponse IA — monitors, prompts, modèles.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools AI Search Watcher API
+
+  Collection couvrant les 14 endpoints documentés sur
+  <https://apidocs.mangools.com/ai-search-watcher/>.
+
+  Le produit mesure à quelle fréquence une marque est mentionnée et citée par les moteurs de
+  réponse IA (ChatGPT, Gemini, Claude et autres), à partir de *prompts* de suivi.
+
+  ## Authentification
+
+  Header `x-access-token`, déclaré une seule fois au niveau collection ; chaque requête porte
+  `auth: inherit`. Récupère ta clé sur <https://mangools.com/api-token>, puis renseigne la
+  variable secrète `apiKey` de l'environnement **Mangools**.
+
+  ## ⚠️ Un path que la documentation Mangools donne faux
+
+  La doc affiche les paths de ce produit avec un préfixe `/v3` **déjà contenu dans l'URL
+  serveur**, ce qui produit des exemples cURL en `https://api.mangools.com/v3/v3/aiwatcher/…`.
+
+  C'est une erreur de leur documentation, vérifiée en appelant l'API :
+
+  | URL testée | Réponse |
+  | ---------- | ------- |
+  | `https://api.mangools.com/v3/aiwatcher/models` | `401` `{"error":{"type":"AuthError",…}}` — la route existe |
+  | `https://api.mangools.com/v3/v3/aiwatcher/models` | page nginx par défaut — la route n'existe pas |
+
+  Cette collection utilise donc `{{baseUrl}}/aiwatcher/…`, avec un seul `v3`. Les endpoints
+  `/mangools/locations` ne sont pas touchés par ce bug côté doc.
+
+  ## Flux typique
+
+  1. `Get available AI models` → récupère les `id` numériques des modèles.
+  2. `Generate AI prompts` → propose des prompts de suivi et un résumé de perception de marque.
+  3. `Create AI monitoring` → crée le monitor avec marque, domaine, modèles et prompts.
+  4. `Get AI monitoring detail` → analytics : mentions, citations, sentiment, visibilité.
+
+  Reporte l'`_id` du monitor créé dans la variable `{{monitorId}}`, et un identifiant de
+  prompt dans `{{promptId}}`.
+
+  ## ⚠️ Requêtes destructrices
+
+  `Delete AI monitoring` et `Delete prompts` suppriment réellement des données du compte. Ne
+  lance pas la collection entière avec `bru run` sans y penser.
+
+  ## Réserves sur la documentation
+
+  - **Type de `models`** : le corps de `POST /aiwatcher/monitor` documente `["string"]`, alors
+    que les réponses `GET /monitors` et `GET /monitor/{id}` renvoient `[0]`, cohérent avec les
+    `id` numériques de `GET /aiwatcher/models`. La doc se contredit ; les IDs numériques sont
+    le choix le plus plausible.
+  - **`GET /monitor/{id}/prompts`** : la description parle d'une *liste* de prompts mais
+    l'exemple montre un objet unique. Vraisemblablement un artefact de génération Swagger.
+
+  ## Crédits
+
+  Aucune des 14 pages ne documente de décompte de crédits.
+
+  ## Codes d'erreur
+
+  `400` · `401` clé invalide · `403` · `404` ressource introuvable · `422` corps invalide
+  · `500` erreur serveur. Format du corps d'erreur, constaté en appelant l'API :
+
+  ```json
+  { "error": { "type": "AuthError", "message": "Invalid API Key" } }
+  ```

@@ -1,0 +1,12 @@
+info:
+  name: SERPs
+  type: folder
+  seq: 1
+  description: Analyse de SERP complète, reparsing forcé et snapshot.
+
+docs: |-
+  Cœur de SERPChecker. `serps` retourne la SERP telle que Mangools l'a en cache ;
+  `serps/reset` force un reparsing.
+
+  Le snapshot exige un `serp_id` issu d'un appel préalable à `serps` — copie le champ `_id`
+  de la réponse dans la variable d'environnement `{{serpId}}`.

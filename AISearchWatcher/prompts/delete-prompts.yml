@@ -1,0 +1,53 @@
+info:
+  name: Delete prompts
+  type: http
+  seq: 5
+  description: "⚠️ Destructif — suppression en masse de prompts, tous monitors confondus."
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/aiwatcher/prompts"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "prompt_ids": [
+          "{{promptId}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Delete prompts
+
+  `DELETE /aiwatcher/prompts`
+
+  ⚠️ **Requête destructrice.** Supprime un ou plusieurs prompts de suivi, **à travers
+  plusieurs monitors**, en un seul appel en masse.
+
+  Les prompts restants sur les monitors touchés continuent de collecter des réponses au
+  prochain cycle programmé.
+
+  Réponse : `{ "deleted_count": n }`.
+
+  ## Corps de la requête
+
+  | Champ        | Type            | Requis | Contrainte      | Description             |
+  | ------------ | --------------- | ------ | --------------- | ----------------------- |
+  | `prompt_ids` | array\<string\> | oui    | au moins 1 item | IDs des prompts à supprimer |
+
+  ## Codes de statut documentés
+
+  `200`, `422` (corps vide pour le 422).
