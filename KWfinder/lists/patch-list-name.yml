@@ -1,0 +1,51 @@
+info:
+  name: Update List name
+  type: http
+  seq: 4
+  description: Renomme une liste existante. Réponse 204 sans corps.
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/kwfinder/lists/:list_id"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: list_id
+      value: "{{listId}}"
+      type: path
+      description: ID de la liste à renommer. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "name": "My Awesome Keyword List"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Update List name
+
+  `PATCH /kwfinder/lists/{list_id}`
+
+  Renomme une liste de mots-clés existante. Retourne **204 No Content**, corps vide.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type   | Requis | Description                |
+  | --------- | ----------- | ------ | ------ | -------------------------- |
+  | `list_id` | path        | string | oui    | ID de la liste à renommer  |
+  | `name`    | body        | string | oui    | Nouveau nom de la liste    |
+
+  > La doc Mangools est ambiguë sur le type de `list_id` pour ce endpoint précis (`string`
+  > vs `integer` selon les passages) ; les autres endpoints de la famille le documentent
+  > comme `string`.

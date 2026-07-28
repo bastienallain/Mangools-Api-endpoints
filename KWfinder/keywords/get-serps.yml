@@ -1,0 +1,74 @@
+info:
+  name: Get keyword details
+  type: http
+  seq: 3
+  description: Difficulté SEO, SERP organique et CTR par position pour un mot-clé.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/serps?kw=seo%20specialist"
+  params:
+    - name: kw
+      value: seo specialist
+      type: query
+      description: Mot-clé à analyser. Obligatoire.
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation. Optionnel, défaut 2840 (United States).
+      disabled: true
+    - name: language_id
+      value: "1000"
+      type: query
+      description: ID de langue. Optionnel.
+      disabled: true
+    - name: platform_id
+      value: "0"
+      type: query
+      description: ID de plateforme. Optionnel, défaut 0.
+      disabled: true
+    - name: page
+      value: "0"
+      type: query
+      description: Numéro de page SERP. Optionnel, défaut 0.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get keyword details
+
+  `GET /kwfinder/serps`
+
+  Détail complet d'un mot-clé : difficulté SEO, résultats SERP organiques avec leurs métriques
+  (Moz, Majestic, Facebook, rank), nombre total de résultats et taux de clic (CTR) par position
+  organique.
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Défaut | Description         |
+  | ------------- | ------- | ------ | ------ | ------------------- |
+  | `kw`          | string  | oui    | —      | Mot-clé             |
+  | `location_id` | integer | non    | `2840` | ID de localisation  |
+  | `language_id` | integer | non    | —      | ID de langue        |
+  | `platform_id` | integer | non    | `0`    | ID de plateforme    |
+  | `page`        | integer | non    | `0`    | Page de la SERP     |
+
+  ## Limites
+
+  Décompté du quota **SERP lookups** (et non *Keyword lookups*). Une requête identique dans
+  les 24 h n'est pas re-décomptée.
+
+  ## Note sur le path
+
+  La table d'index de la doc Mangools référence cet endpoint sous `/serpchecker/serps` ;
+  c'est une erreur de la doc. Le path réel, confirmé par la page de détail et son exemple
+  cURL, est `/kwfinder/serps`.

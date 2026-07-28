@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+
+# Secrets — la clé API ne doit jamais être commitée.
+# Bruno stocke les variables `secret: true` hors du dépôt (keychain OS / AES256).
+.env
+.env.*
+!.env.example
+
+# Rapports de `bru run`
+results.json
+*.junit.xml
+*.report.html

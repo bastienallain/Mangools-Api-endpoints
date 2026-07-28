@@ -1,0 +1,11 @@
+info:
+  name: Account
+  type: folder
+  seq: 6
+  description: Quotas restants et historique des lookups du compte.
+
+docs: |-
+  Introspection du compte : état des quotas et historique des recherches.
+
+  `GET /kwfinder/limits` ne consomme aucun crédit — c'est le bon réflexe avant d'enchaîner
+  des requêtes coûteuses ou pour alimenter un dashboard d'usage.

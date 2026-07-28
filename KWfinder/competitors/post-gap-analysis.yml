@@ -1,0 +1,61 @@
+info:
+  name: Keyword Gap Analysis
+  type: http
+  seq: 5
+  description: Mots-clés sur lesquels tes concurrents se positionnent et pas toi.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/gap-analysis"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "domain": "mangools.com",
+        "competitors": [
+          "ahrefs.com",
+          "semrush.com"
+        ],
+        "location_id": 2840
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Keyword Gap Analysis
+
+  `POST /kwfinder/gap-analysis`
+
+  L'analyse de content gap classique : trouve les mots-clés sur lesquels tes concurrents se
+  positionnent mais pas ton domaine. Compare ton domaine à **1 à 5 concurrents**.
+
+  La réponse est triée par opportunité — les mots-clés sur lesquels *tous* les concurrents se
+  positionnent et toi pas arrivent en premier. Chaque mot-clé porte son volume de recherche,
+  sa difficulté, son CPC et l'URL de positionnement de chaque concurrent.
+
+  ## Corps de la requête
+
+  | Champ         | Type            | Requis | Défaut | Contrainte      | Description                        |
+  | ------------- | --------------- | ------ | ------ | --------------- | ---------------------------------- |
+  | `domain`      | string          | oui    | —      | —               | Ton domaine à analyser             |
+  | `competitors` | array\<string\> | oui    | —      | 1 à 5 éléments  | Domaines concurrents               |
+  | `location_id` | integer         | oui    | —      | —               | Localisation de l'analyse          |
+  | `page`        | integer         | non    | `1`    | `>= 1`          | Pagination — plans Premium/Agency  |
+
+  Le champ `isAllowedPagination` de la réponse indique si ton plan autorise la pagination.
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h est servie
+  depuis le cache.

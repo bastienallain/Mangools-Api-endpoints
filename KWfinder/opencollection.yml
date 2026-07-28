@@ -1,0 +1,57 @@
+info:
+  name: Mangools KWFinder API
+  summary: Recherche de mots-clés Mangools — volumes, difficulté, tendances, mots-clés concurrents et listes.
+  version: "3"
+
+request:
+  headers:
+    - name: Accept
+      value: application/json
+  auth:
+    type: apikey
+    key: x-access-token
+    value: "{{apiKey}}"
+    placement: header
+
+docs: |-
+  # Mangools KWFinder API
+
+  Collection couvrant les 23 endpoints documentés sur <https://apidocs.mangools.com/kwfinder/>.
+
+  ## Authentification
+
+  Toutes les requêtes s'authentifient via le header `x-access-token`. L'auth est déclarée
+  **une seule fois** ici, au niveau collection ; chaque requête porte `auth: inherit`.
+
+  Récupère ta clé sur <https://mangools.com/api-token>.
+
+  ## Configuration
+
+  Sélectionne l'environnement **Mangools** puis renseigne la variable secrète `apiKey`
+  (Bruno la stocke chiffrée hors du dépôt — elle n'est jamais écrite dans les fichiers YAML).
+
+  | Variable  | Valeur                            |
+  | --------- | --------------------------------- |
+  | `baseUrl` | `https://api.mangools.com/v3`     |
+  | `apiKey`  | secret, à saisir dans Bruno       |
+
+  ## Conventions de la collection
+
+  - Les paramètres **obligatoires** sont actifs et pré-remplis avec un exemple exécutable.
+  - Les paramètres **optionnels** sont présents mais `disabled: true`, avec une valeur d'exemple
+    et leur défaut documenté — active-les au besoin sans avoir à relire la doc.
+  - Chaque requête porte une assertion sur le code HTTP attendu, pour que `bru run` soit utile.
+
+  ## Crédits et quotas
+
+  La plupart des lookups sont décomptés du quota **Keyword lookups** (ou **SERP lookups** pour
+  `/kwfinder/serps`). Une requête strictement identique dans les 24 h n'est pas re-décomptée.
+  `GET /kwfinder/limits` renvoie l'état des quotas sans rien consommer.
+
+  ## Codes d'erreur
+
+  `400` paramètre requis manquant · `401` clé API invalide · `402` requête en échec (plan/quota)
+  · `403` permissions insuffisantes · `404` ressource introuvable · `429` rate limit (backoff
+  exponentiel recommandé) · `5xx` erreur serveur.
+
+  Le format JSON exact du corps des réponses d'erreur n'est pas documenté par Mangools.

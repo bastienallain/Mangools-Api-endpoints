@@ -1,0 +1,48 @@
+info:
+  name: Get list of competitor domains
+  type: http
+  seq: 3
+  description: Domaines qui concurrencent une URL sur les mots-clés organiques.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/competitor-domain?url=mangools.com&location_id=2840"
+  params:
+    - name: url
+      value: mangools.com
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of competitor domains
+
+  `GET /kwfinder/competitor-domain`
+
+  Retourne la liste des domaines qui concurrencent l'URL ou le domaine spécifié sur les
+  mots-clés organiques. La réponse est un simple tableau de chaînes.
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Description                  |
+  | ------------- | ------- | ------ | ---------------------------- |
+  | `url`         | string  | oui    | URL / domaine / sous-domaine |
+  | `location_id` | integer | oui    | ID de localisation           |
+
+  ## Prérequis
+
+  **Exige un lookup `competitor-keywords` préalable sur la même URL dans les 24 h.**
+  Lance `GET /kwfinder/competitor-keywords` avec la même `url` avant d'appeler cet endpoint.

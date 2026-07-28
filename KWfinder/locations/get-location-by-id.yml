@@ -1,0 +1,47 @@
+info:
+  name: Get detail of location
+  type: http
+  seq: 2
+  description: Résout un location_id en nom canonique, code pays et hiérarchie.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/mangools/locations/:location"
+  params:
+    - name: location
+      value: "21167"
+      type: path
+      description: ID de la localisation à résoudre. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get detail of location
+
+  `GET /mangools/locations/{location}`
+
+  Récupère une localisation unique par son ID, et résout son nom canonique, son code pays et
+  sa hiérarchie (`parent_id`).
+
+  ## Paramètres
+
+  | Nom        | Emplacement | Type   | Requis | Description                       |
+  | ---------- | ----------- | ------ | ------ | --------------------------------- |
+  | `location` | path        | string | oui    | ID de la localisation (ex. 21167) |
+
+  ## Erreurs
+
+  **404 Not Found** si l'ID de localisation est inconnu.
+
+  ## Portée
+
+  Endpoint **partagé** : fonctionne pour KWFinder, SERPChecker, SERPWatcher et AI Search
+  Watcher.

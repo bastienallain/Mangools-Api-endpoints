@@ -1,0 +1,40 @@
+info:
+  name: Get current and free limits
+  type: http
+  seq: 1
+  description: Usage et quotas restants sur l'ensemble des ressources Mangools.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/limits"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get current and free limits
+
+  `GET /kwfinder/limits`
+
+  Usage courant et quotas restants sur **toutes** les ressources Mangools — Keyword lookups,
+  SERP lookups, lignes de backlinks, mots-clés trackés, etc. Utile pour un contrôle de quota
+  avant d'envoyer des requêtes coûteuses, ou pour afficher l'usage dans un dashboard.
+
+  Aucun paramètre. N'entame aucun crédit.
+
+  ## Structure de la réponse
+
+  - `resources` — un objet par ressource, avec `limit`, `remaining` et `reset`
+    (`related-keywords`, `trends`, `serps`, `links`, `checked-keywords-ranks`,
+    `tracked_keywords`, `sch-url-metrics`, `kw-url-metrics`, `lm-url-metrics`,
+    `sp-overview`, `lm-suggest`).
+  - `competitor-keywords-rows` / `related-keywords-rows` — plafonds de lignes par requête.
+  - `reqs-per-short-period` — rate limit à court terme.
+  - `tracked-keywords`, `upgraded_account`.

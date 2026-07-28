@@ -1,0 +1,16 @@
+info:
+  name: Competitors
+  type: folder
+  seq: 2
+  description: Profil de mots-clés d'un domaine, domaines concurrents et gap analysis.
+
+docs: |-
+  Analyse concurrentielle : mots-clés sur lesquels un domaine ou une URL se positionne,
+  domaines qui lui disputent ces mots-clés, suggestions de mots-clés à tracker, et analyse
+  de l'écart de couverture face à des concurrents.
+
+  Ces endpoints décomptent le quota **Keyword lookups** ; une requête identique dans les
+  24 h n'est pas re-décomptée.
+
+  Ordre d'appel recommandé : `competitor-keywords` d'abord — `competitor-domain` exige un
+  lookup `competitor-keywords` sur la même URL dans les 24 h qui précèdent.

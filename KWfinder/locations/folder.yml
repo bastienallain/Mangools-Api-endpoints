@@ -1,0 +1,15 @@
+info:
+  name: Locations
+  type: folder
+  seq: 5
+  description: Résolution des IDs de géociblage, partagés par tous les produits Mangools.
+
+docs: |-
+  Ces deux endpoints vivent sous `/mangools/` et non `/kwfinder/` : les `location_id` sont
+  **partagés entre KWFinder, SERPChecker, SERPWatcher et AI Search Watcher**, partout où un
+  endpoint accepte un paramètre de localisation.
+
+  Il n'existe pas de liste statique exhaustive de `location_id` dans la doc — sauf pour
+  `competitor-keywords`, restreint à une liste fermée de pays (voir sa documentation).
+  Pour tout le reste, interroge ces endpoints : par nom via `GET /mangools/locations`,
+  par ID via `GET /mangools/locations/{location}`.

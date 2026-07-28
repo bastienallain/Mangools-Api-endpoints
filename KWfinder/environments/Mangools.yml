@@ -1,0 +1,21 @@
+name: Mangools
+color: "#f97316"
+
+variables:
+  - name: baseUrl
+    value: https://api.mangools.com/v3
+    description: Racine de l'API Mangools v3.
+
+  - name: apiKey
+    secret: true
+    type: string
+    description: >-
+      Clé API Mangools (header x-access-token), à récupérer sur https://mangools.com/api-token.
+      Variable secrète — sa valeur est stockée chiffrée par Bruno et n'est jamais écrite dans ce
+      fichier, qui peut donc être commité sans risque.
+
+  - name: listId
+    value: ""
+    description: >-
+      ID d'une liste de mots-clés, utilisé par les requêtes du dossier « Lists ».
+      Récupérable via GET /kwfinder/lists.

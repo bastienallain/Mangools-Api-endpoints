@@ -1,0 +1,40 @@
+info:
+  name: Get KD lookup history
+  type: http
+  seq: 2
+  description: Historique des lookups d'autorité d'URL effectués via /kwfinder/kd/url-metrics.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/kd/requests"
+  params:
+    - name: limit
+      value: "25"
+      type: query
+      description: Nombre de résultats, max 25. Optionnel.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get KD lookup history
+
+  `GET /kwfinder/kd/requests`
+
+  Historique des lookups de difficulté d'URL récemment effectués via
+  `GET /kwfinder/kd/url-metrics`. Chaque entrée porte l'URL et le score d'autorité retourné
+  à ce moment-là — de quoi reconstruire un panneau « URL metrics récentes » côté client.
+
+  ## Paramètres
+
+  | Nom     | Type    | Requis | Contrainte | Description           |
+  | ------- | ------- | ------ | ---------- | --------------------- |
+  | `limit` | integer | non    | max `25`   | Nombre de résultats   |

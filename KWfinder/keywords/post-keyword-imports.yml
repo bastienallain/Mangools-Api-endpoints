@@ -1,0 +1,70 @@
+info:
+  name: Get details for a set of keywords
+  type: http
+  seq: 2
+  description: Enrichit jusqu'à 700 mots-clés fournis avec leurs métriques complètes.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/keyword-imports"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "keywords": [
+          "seo agency",
+          "seo",
+          "seo specialist"
+        ],
+        "location_id": 21167,
+        "language_id": 1000
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get details for a set of keywords
+
+  `POST /kwfinder/keyword-imports`
+
+  L'endpoint le plus puissant de l'API : importe ton propre jeu de mots-clés (jusqu'à
+  **700 par requête**) et récupère pour chacun difficulté SEO en cache (`seo`), CPC, PPC,
+  historique de volume de recherche, volume moyen sur 12 mois (`sv`), résultats SERP
+  organiques et CTR.
+
+  ## Corps de la requête
+
+  ```json
+  {
+     "keywords": [
+        "seo agency",
+        "seo",
+        "seo specialist"
+     ],
+     "location_id": 21167,
+     "language_id": 1000
+   }
+  ```
+
+  N'oublie pas d'inclure `location_id` et `language_id` : ils déterminent les volumes de
+  recherche et les SERP localisés. Résous un `location_id` via `GET /mangools/locations`.
+
+  > L'exemple cURL affiché sur la page de doc montre `keywords` comme tableau imbriqué
+  > (`[[...]]`) — c'est un artefact de rendu. La forme correcte est le tableau plat
+  > ci-dessus, tel que documenté dans la section « How to send keywords ».
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+  re-décomptée.

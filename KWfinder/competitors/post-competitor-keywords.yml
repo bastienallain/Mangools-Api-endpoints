@@ -1,0 +1,54 @@
+info:
+  name: Get list of keywords for domain or URL (POST variant)
+  type: http
+  seq: 2
+  description: Identique au GET, mais les paramètres passent par le corps de la requête.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/competitor-keywords"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "url": "mangools.com",
+        "location_id": 2840
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of keywords for domain or URL (POST variant)
+
+  `POST /kwfinder/competitor-keywords`
+
+  Strictement équivalent à `GET /kwfinder/competitor-keywords`, mais les paramètres sont
+  transmis dans le corps JSON plutôt qu'en query string. Utile quand l'URL cible est longue
+  ou contient des caractères qui s'encodent mal.
+
+  Voir la requête GET pour la description complète des paramètres, la liste des
+  localisations supportées et le format de réponse.
+
+  ## Corps de la requête
+
+  > Mangools documente le corps comme `unknown` et l'exemple cURL officiel envoie `{}`.
+  > Le corps ci-dessous reprend par symétrie les paramètres du GET (`url`, `location_id`),
+  > ce qui est l'interprétation cohérente avec la description « Same as GET
+  > /competitor-keywords but accepts parameters via POST body » — mais **ce schéma n'est pas
+  > confirmé textuellement par la doc**. En cas de 400, préfère la variante GET.
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+  re-décomptée.

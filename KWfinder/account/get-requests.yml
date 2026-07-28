@@ -1,0 +1,46 @@
+info:
+  name: Get history of lookups
+  type: http
+  seq: 2
+  description: Historique des recherches de mots-clés récentes du compte.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/requests?limit=25"
+  params:
+    - name: limit
+      value: "25"
+      type: query
+      description: Nombre de résultats, max 25. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get history of lookups
+
+  `GET /kwfinder/requests`
+
+  Historique des recherches de mots-clés récentes du compte. Retourne à la fois les requêtes
+  `related-keywords` et les lookups de mots-clés par URL, enrichis du texte du mot-clé, du
+  rang SEO, de la localisation et de la langue — de quoi reconstruire un panneau
+  « recherches récentes » côté client.
+
+  ## Paramètres
+
+  | Nom     | Type    | Requis | Contrainte | Description         |
+  | ------- | ------- | ------ | ---------- | ------------------- |
+  | `limit` | integer | oui    | max `25`   | Nombre de résultats |
+
+  ## Note sur le path
+
+  La table d'index de la doc Mangools référence cet endpoint sous `/siteprofiler/requests` ;
+  c'est une erreur de la doc. Le path réel, confirmé par la page de détail et son exemple
+  cURL, est `/kwfinder/requests`.

@@ -1,0 +1,9 @@
+info:
+  name: Keyword Difficulty
+  type: folder
+  seq: 3
+  description: Métriques d'autorité d'URL utilisées dans le calcul de la difficulté.
+
+docs: |-
+  Signaux d'entrée du score de difficulté (KD) de KWFinder : autorité d'une URL et historique
+  des lookups KD déjà effectués sur le compte.

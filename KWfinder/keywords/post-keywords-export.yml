@@ -1,0 +1,74 @@
+info:
+  name: Export keywords into CSV file
+  type: http
+  seq: 5
+  description: Export CSV d'un ensemble de mots-clés identifiés par leurs IDs Mangools.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/keywords"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "keyword_ids": [
+          "916647301d98e2ec41df257cbdf97ac0"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Export keywords into CSV file
+
+  `POST /kwfinder/keywords`
+
+  Exporte un ensemble de mots-clés au format CSV. La réponse 200 a un corps vide dans
+  l'exemple de la doc.
+
+  ## Prérequis
+
+  Les `keyword_ids` sont des identifiants propres à Mangools, retournés par les endpoints
+  producteurs de mots-clés. Appelle d'abord l'un de :
+
+  - `POST /kwfinder/keyword-imports`
+  - `GET /kwfinder/related-keywords`
+  - `GET /kwfinder/competitor-keywords`
+  - `GET /kwfinder/suggested-keywords`
+  - `GET /kwfinder/serps`
+
+  et réutilise les valeurs `_id` (ou `mId` pour les items SERP). **Les IDs qui ne
+  correspondent à aucun mot-clé connu sont silencieusement ignorés** — un export qui
+  renvoie moins de lignes qu'attendu vient généralement de là.
+
+  ## Filtrage des colonnes
+
+  Le champ `fields` permet de restreindre les colonnes exportées. Valeurs possibles :
+
+  | Champ | Colonne              |
+  | ----- | -------------------- |
+  | `kw`  | Keyword              |
+  | `sv`  | Avg. Search Volume   |
+  | `lid` | Location             |
+  | `cpc` | Cost per click       |
+  | `ppc` | Pay per click        |
+  | `seo` | Keyword difficulty   |
+  | `msv` | Monthly Search Volume|
+
+  > Le type exact de `fields` (tableau vs chaîne séparée par des virgules) n'est pas
+  > documenté par Mangools et n'apparaît dans aucun exemple ; il est volontairement absent
+  > du corps ci-dessus, qui reste conforme à l'exemple cURL officiel.
+
+  > L'exemple cURL de la doc montre `keyword_ids` comme tableau imbriqué (`[[...]]`) —
+  > artefact de rendu, comme pour `keyword-imports`. La forme plate est utilisée ici.

@@ -1,0 +1,72 @@
+info:
+  name: Get related keywords list
+  type: http
+  seq: 1
+  description: Mots-clés proches d'un seed keyword, triés par pertinence.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/related-keywords?kw=seo"
+  params:
+    - name: kw
+      value: seo
+      type: query
+      description: Seed keyword. Obligatoire.
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation. Optionnel, défaut 0 (volumes globaux). 2840 = United States.
+      disabled: true
+    - name: language_id
+      value: "1000"
+      type: query
+      description: ID de langue. Optionnel, défaut 0. 1000 = English.
+      disabled: true
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get related keywords list
+
+  `GET /kwfinder/related-keywords`
+
+  Retourne une liste de mots-clés pertinents à partir d'un seed keyword. Seul `kw` est
+  obligatoire ; localisation et langue sont optionnelles. La liste est triée par pertinence
+  décroissante.
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Défaut | Description         |
+  | ------------- | ------- | ------ | ------ | ------------------- |
+  | `kw`          | string  | oui    | —      | Seed keyword        |
+  | `location_id` | integer | non    | `0`    | ID de localisation  |
+  | `language_id` | integer | non    | `0`    | ID de langue        |
+
+  `location_id: 0` renvoie les volumes de recherche globaux. Résous un `location_id` via
+  `GET /mangools/locations` (dossier « Locations »). Les IDs suivent la nomenclature
+  [geotargeting Google Ads](https://developers.google.com/adwords/api/docs/appendix/geotargeting),
+  les langues celle des
+  [codes Google Ads](https://developers.google.com/adwords/api/docs/appendix/codes-formats#expandable-7).
+
+  ## Volumétrie
+
+  Jusqu'à **10 000 mots-clés** par requête. Le nombre réel varie selon le seed, la
+  localisation et la langue.
+
+  ## Métriques retournées
+
+  CPC, PPC, difficulté SEO en cache (`seo`, si disponible), volume de recherche moyen sur
+  12 mois (`sv`) et historique de volume (`msv`, potentiellement depuis 2015).
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+  re-décomptée.

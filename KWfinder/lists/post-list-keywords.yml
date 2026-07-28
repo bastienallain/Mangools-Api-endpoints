@@ -1,0 +1,56 @@
+info:
+  name: Add new keywords to the list
+  type: http
+  seq: 6
+  description: Ajoute des mots-clés à une liste existante. Réponse 204.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/lists/:list_id/keyword"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: list_id
+      value: "{{listId}}"
+      type: path
+      description: ID de la liste cible. Obligatoire.
+  body:
+    type: json
+    data: |-
+      {
+        "keyword_ids": [
+          "916647301d98e2ec41df257cbdf97ac0"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Add new keywords to the list
+
+  `POST /kwfinder/lists/{list_id}/keyword`
+
+  Ajoute un ou plusieurs mots-clés à une liste existante. Retourne **204 No Content**.
+
+  ## Paramètres
+
+  | Nom           | Emplacement | Type            | Requis | Description                       |
+  | ------------- | ----------- | --------------- | ------ | --------------------------------- |
+  | `list_id`     | path        | string          | oui    | ID de la liste cible              |
+  | `keyword_ids` | body        | array\<string\> | oui    | Tableau non vide d'IDs de mots-clés |
+
+  ## Comportement
+
+  - Les **doublons sont gérés silencieusement** : un mot-clé déjà présent n'est pas ajouté
+    deux fois.
+  - Retourne **HTTP 403** si l'ajout dépasserait le nombre maximum de mots-clés autorisé
+    par liste sur ton plan.

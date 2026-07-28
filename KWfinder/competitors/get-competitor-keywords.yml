@@ -1,0 +1,82 @@
+info:
+  name: Get list of keywords for domain or URL
+  type: http
+  seq: 1
+  description: Mots-clés sur lesquels une URL ou un domaine se positionne, triés par trafic estimé.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/competitor-keywords?url=mangools.com&location_id=2840"
+  params:
+    - name: url
+      value: mangools.com
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation. Obligatoire, défaut 2840 (United States).
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get list of keywords for domain or URL
+
+  `GET /kwfinder/competitor-keywords`
+
+  Retourne les mots-clés sur lesquels une URL ou un domaine se positionne. Les résultats sont
+  **triés par visites organiques estimées** : le mot-clé au plus fort impact sur le trafic
+  organique arrive en premier.
+
+  La réponse inclut également une liste de `competitors` — les domaines partageant le plus de
+  mots-clés avec la cible.
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Défaut | Description                    |
+  | ------------- | ------- | ------ | ------ | ------------------------------ |
+  | `url`         | string  | oui    | —      | URL / domaine / sous-domaine   |
+  | `location_id` | integer | oui    | `2840` | ID de localisation             |
+
+  Jusqu'à **1 000 mots-clés** par requête.
+
+  ## Localisations supportées par cet endpoint
+
+  Contrairement aux endpoints qui acceptent n'importe quel `location_id` Google Ads, celui-ci
+  est restreint à une liste fermée de pays :
+
+  | ID     | Pays                 | ID     | Pays                 |
+  | ------ | -------------------- | ------ | -------------------- |
+  | `0`    | Anywhere             | `2840` | United States        |
+  | `2276` | Germany              | `2826` | United Kingdom       |
+  | `2724` | Spain                | `2250` | France               |
+  | `2036` | Australia            | `2124` | Canada               |
+  | `2528` | Netherlands          | `2484` | Mexico               |
+  | `2392` | Japan                | `2380` | Italy                |
+  | `2756` | Switzerland          | `2040` | Austria              |
+  | `2752` | Sweden               | `2376` | Israel               |
+  | `2703` | Slovakia             | `2704` | Vietnam              |
+  | `2056` | Belgium              | `2792` | Turkey               |
+  | `2620` | Portugal             | `2702` | Singapore            |
+  | `2076` | Brazil               | `2458` | Malaysia             |
+  | `2208` | Denmark              | `2710` | South Africa         |
+  | `2578` | Norway               | `2784` | United Arab Emirates |
+  | `2372` | Ireland              | `2554` | New Zealand          |
+  | `2682` | Saudi Arabia         | `2246` | Finland              |
+  | `2203` | Czechia              |        |                      |
+
+  > La liste publiée par Mangools attribue `2710` à la fois à South Africa et à South Korea —
+  > une coquille dans leur doc, non résolue de leur côté.
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+  re-décomptée.

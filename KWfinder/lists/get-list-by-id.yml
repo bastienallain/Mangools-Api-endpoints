@@ -1,0 +1,59 @@
+info:
+  name: Get items in List, filter by list ID
+  type: http
+  seq: 3
+  description: Mots-clés d'une liste avec leurs métriques complètes. Export CSV possible.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/lists/:list_id?fields=kw,sv,lid,cpc,ppc,seo,msv"
+  params:
+    - name: list_id
+      value: "{{listId}}"
+      type: path
+      description: ID de la liste à afficher. Obligatoire.
+    - name: fields
+      value: kw,sv,lid,cpc,ppc,seo,msv
+      type: query
+      description: Colonnes à retourner. Documenté comme obligatoire — voir docs.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get items in List, filter by list ID
+
+  `GET /kwfinder/lists/{list_id}`
+
+  Retourne les mots-clés d'une liste avec leurs données complètes : volume de recherche, CPC,
+  PPC, difficulté SEO, historique et métriques de localisation. La réponse contient
+  `keywords` et le bloc `list` décrivant la liste elle-même.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type   | Requis | Description                 |
+  | --------- | ----------- | ------ | ------ | --------------------------- |
+  | `list_id` | path        | string | oui    | ID de la liste à afficher   |
+  | `fields`  | query       | string | ⚠︎ voir ci-dessous | Colonnes à retourner |
+
+  ## À propos de `fields`
+
+  La doc Mangools annonce `fields` comme **obligatoire**, ce qui est inhabituel pour un
+  paramètre de filtrage de colonnes et n'a pas pu être confirmé autrement que par la page de
+  doc elle-même. La requête est donc pré-remplie avec **l'ensemble complet des colonnes**
+  (`kw,sv,lid,cpc,ppc,seo,msv`, la liste documentée pour l'export CSV) : ça satisfait la
+  contrainte tout en retournant toutes les données. Restreins la valeur si tu veux filtrer,
+  ou désactive le paramètre pour vérifier s'il est réellement requis.
+
+  ## Export CSV
+
+  L'endpoint supporte l'export CSV via le header `Accept: text/csv` ou un suffixe `.csv`
+  dans l'URL. Le header `Accept: application/json` hérité du niveau collection doit alors
+  être surchargé sur cette requête.

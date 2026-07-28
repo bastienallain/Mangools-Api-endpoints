@@ -1,0 +1,46 @@
+info:
+  name: Get url-metrics for url
+  type: http
+  seq: 1
+  description: Score d'autorité et backlinks d'une URL, signal d'entrée du calcul de KD.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/kd/url-metrics?url=https%3A%2F%2Fmangools.com"
+  params:
+    - name: url
+      value: https://mangools.com
+      type: query
+      description: URL cible. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get url-metrics for url
+
+  `GET /kwfinder/kd/url-metrics`
+
+  Métriques de difficulté (KD) pour une URL : le score d'autorité utilisé comme signal
+  d'entrée dans le calcul de la difficulté de mot-clé de KWFinder.
+
+  La réponse contient `url_type`, `available_links` et un tableau `links` détaillant les
+  backlinks (source, cible, ancre, Trust/Citation Flow, dates de crawl, nofollow, etc.).
+
+  ## Paramètres
+
+  | Nom   | Type   | Requis | Description |
+  | ----- | ------ | ------ | ----------- |
+  | `url` | string | oui    | URL cible   |
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h est servie
+  depuis le cache.

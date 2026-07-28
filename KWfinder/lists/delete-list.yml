@@ -1,0 +1,39 @@
+info:
+  name: Remove custom list
+  type: http
+  seq: 5
+  description: Supprime une liste. Les données mots-clés ne sont pas affectées. Réponse 204.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/kwfinder/lists/:list_id"
+  params:
+    - name: list_id
+      value: "{{listId}}"
+      type: path
+      description: ID de la liste à supprimer. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Remove custom list
+
+  `DELETE /kwfinder/lists/{list_id}`
+
+  Supprime une liste de mots-clés du compte. **Les données des mots-clés référencés ne sont
+  pas affectées** et restent disponibles dans les autres lookups. Retourne
+  **204 No Content**.
+
+  ## Paramètres
+
+  | Nom       | Emplacement | Type   | Requis | Description                |
+  | --------- | ----------- | ------ | ------ | -------------------------- |
+  | `list_id` | path        | string | oui    | ID de la liste à supprimer |

@@ -1,0 +1,51 @@
+info:
+  name: Get suggested keywords for URL
+  type: http
+  seq: 4
+  description: Mots-clés suggérés à partir des positions d'une URL — alimente SERPWatcher.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/suggested-keywords?url=mangools.com&location_id=2840"
+  params:
+    - name: url
+      value: mangools.com
+      type: query
+      description: URL / domaine / sous-domaine cible. Obligatoire.
+    - name: location_id
+      value: "2840"
+      type: query
+      description: ID de localisation. Obligatoire.
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get suggested keywords for URL
+
+  `GET /kwfinder/suggested-keywords`
+
+  Retourne des mots-clés suggérés, dérivés des mots-clés sur lesquels l'URL se positionne
+  déjà. Usage principal côté Mangools : pré-remplir la création d'un tracking SERPWatcher.
+
+  Le format de réponse est identique à celui de `competitor-keywords`
+  (`competitorId`, `url_type`, `location`, `competitors`, `keywords`).
+
+  ## Paramètres
+
+  | Nom           | Type    | Requis | Description                  |
+  | ------------- | ------- | ------ | ---------------------------- |
+  | `url`         | string  | oui    | URL / domaine / sous-domaine |
+  | `location_id` | integer | oui    | ID de localisation           |
+
+  ## Limites
+
+  Décompté du quota **Keyword lookups**. Une requête identique dans les 24 h n'est pas
+  re-décomptée.

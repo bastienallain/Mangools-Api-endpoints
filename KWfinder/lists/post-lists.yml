@@ -1,0 +1,49 @@
+info:
+  name: Add new list
+  type: http
+  seq: 2
+  description: Crée une nouvelle liste de mots-clés sur le compte.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/kwfinder/lists"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": "My Awesome Keyword List",
+        "keyword_ids": []
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Add new list
+
+  `POST /kwfinder/lists`
+
+  Crée une nouvelle liste de mots-clés sur le compte.
+
+  ## Corps de la requête
+
+  | Champ         | Type            | Requis | Description                                          |
+  | ------------- | --------------- | ------ | ---------------------------------------------------- |
+  | `name`        | string          | oui    | Nom de la liste                                      |
+  | `keyword_ids` | array\<string\> | oui    | IDs de mots-clés — tableau vide pour une liste vide   |
+
+  La réponse renvoie la liste créée (`name`, `user_id`, `keyword_ids`, `created_at`).
+
+  ## Limites
+
+  Créer plus de listes que ne l'autorise ton plan renvoie **HTTP 400**.

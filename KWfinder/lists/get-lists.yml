@@ -1,0 +1,37 @@
+info:
+  name: Get all lists
+  type: http
+  seq: 1
+  description: Toutes les listes de mots-clés du compte, de la plus récente à la plus ancienne.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/kwfinder/lists"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  # Get all lists
+
+  `GET /kwfinder/lists`
+
+  Retourne toutes les listes de mots-clés enregistrées sur le compte, triées du plus récent
+  au plus ancien. Chaque entrée porte son `name`, son `user_id`, ses `keyword_ids` et son
+  `created_at`.
+
+  Pour obtenir les **données complètes** des mots-clés d'une liste (volume, CPC, difficulté…),
+  utilise `GET /kwfinder/lists/{list_id}`.
+
+  Aucun paramètre.
+
+  > La réponse ne contient pas de champ `_id` dans l'exemple de la doc Mangools, alors que
+  > les autres endpoints en attendent un comme `list_id`. Inspecte une réponse réelle pour
+  > identifier le champ à réutiliser dans `{{listId}}`.

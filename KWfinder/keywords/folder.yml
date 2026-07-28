@@ -1,0 +1,12 @@
+info:
+  name: Keywords
+  type: folder
+  seq: 1
+  description: Recherche de mots-clés, métriques, SERP et export.
+
+docs: |-
+  Endpoints cœur de KWFinder : découverte de mots-clés à partir d'un seed, enrichissement
+  d'une liste de mots-clés fournie, détail SERP d'un mot-clé, tendances et export CSV.
+
+  Tous ces endpoints décomptent le quota **Keyword lookups**, sauf `GET /kwfinder/serps`
+  qui décompte les **SERP lookups**. Une requête identique dans les 24 h n'est pas re-décomptée.

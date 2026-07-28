@@ -1,0 +1,16 @@
+info:
+  name: Lists
+  type: folder
+  seq: 4
+  description: CRUD sur les listes de mots-clés enregistrées du compte.
+
+docs: |-
+  Gestion des listes de mots-clés sauvegardées. Ce sont des opérations de gestion de compte :
+  aucune des pages de doc Mangools ne mentionne de décompte du quota *Keyword lookups* pour
+  ces endpoints.
+
+  Les requêtes qui ciblent une liste précise utilisent la variable d'environnement
+  `{{listId}}` — récupère un ID via **Get all lists** et renseigne-la dans l'environnement.
+
+  Les `keyword_ids` manipulés ici sont les `_id` retournés par les endpoints producteurs de
+  mots-clés (`related-keywords`, `keyword-imports`, `competitor-keywords`, `serps`…).
